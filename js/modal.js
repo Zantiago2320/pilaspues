@@ -1,6 +1,6 @@
 const TASK_FIELDS = [
   { name: "title", label: "Título", type: "text", required: true, maxLength: 200 },
-  { name: "description", label: "Descripción", type: "textarea" },
+  { name: "description", label: "Descripción", type: "textarea", maxLength: 500 },
   { name: "categoryId", label: "Categoría", type: "select", required: true, options: "categories" },
   { name: "priority", label: "Prioridad", type: "select", required: true, values: ["BAJA", "MEDIA", "ALTA"] },
   { name: "status", label: "Estado", type: "select", required: true, values: ["PENDIENTE", "EN_PROGRESO", "COMPLETADO"] },
@@ -9,7 +9,7 @@ const TASK_FIELDS = [
 
 const REMINDER_FIELDS = [
   { name: "title", label: "Título", type: "text", required: true, maxLength: 200 },
-  { name: "description", label: "Descripción", type: "textarea" },
+  { name: "description", label: "Descripción", type: "textarea", maxLength: 500 },
   { name: "categoryId", label: "Categoría", type: "select", required: true, options: "categories" },
   { name: "remindAt", label: "Fecha y hora", type: "datetime-local", required: true },
   { name: "recurrence", label: "Recurrencia", type: "select", values: ["NINGUNA", "DIARIA", "SEMANAL", "MENSUAL"] },
@@ -85,6 +85,7 @@ export function showEntityModal({ type, categories, tasks = [], record = null, d
   actions.append(cancel, save);
   form.append(actions);
   panel.append(form);
+  dialog.append(panel);
   document.body.append(dialog);
 
   cancel.addEventListener("click", () => closeModal(dialog));
@@ -144,6 +145,105 @@ export function showEntityModal({ type, categories, tasks = [], record = null, d
   return dialog;
 }
 
+export function showCategoryModal({ onSave }) {
+  const dialog = createDialog();
+  const panel = createPanel(dialog, "Nueva categoría");
+  const form = document.createElement("form");
+  form.noValidate = true;
+  form.className = "entity-form";
+  const errorSummary = document.createElement("div");
+  errorSummary.className = "notice notice-error modal-error-summary";
+  errorSummary.setAttribute("role", "alert");
+  errorSummary.hidden = true;
+  form.append(errorSummary);
+
+  const controls = new Map();
+  for (const [name, labelText, type] of [
+    ["name", "Nombre", "text"],
+    ["color", "Color", "color"]
+  ]) {
+    const wrapper = document.createElement("div");
+    wrapper.className = "form-field";
+    const label = document.createElement("label");
+    label.htmlFor = `modal-category-${name}`;
+    label.textContent = labelText;
+    const control = document.createElement("input");
+    control.id = `modal-category-${name}`;
+    control.name = name;
+    control.type = type;
+    control.required = true;
+    control.setAttribute("aria-required", "true");
+    if (name === "name") {
+      control.maxLength = 50;
+      control.autocomplete = "off";
+    } else {
+      control.value = "#DB2777";
+    }
+    const fieldError = document.createElement("p");
+    fieldError.className = "field-error";
+    fieldError.id = `${control.id}-error`;
+    fieldError.setAttribute("aria-live", "polite");
+    control.setAttribute("aria-describedby", fieldError.id);
+    wrapper.append(label, control, fieldError);
+    form.append(wrapper);
+    controls.set(name, { control, fieldError });
+  }
+
+  const actions = document.createElement("div");
+  actions.className = "modal-actions";
+  const cancel = createButton("button button-quiet", "Cancelar");
+  cancel.type = "button";
+  const save = createButton("button button-primary", "Crear categoría");
+  save.type = "submit";
+  actions.append(cancel, save);
+  form.append(actions);
+  panel.append(form);
+  dialog.append(panel);
+  document.body.append(dialog);
+  cancel.addEventListener("click", () => closeModal(dialog));
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    clearFormErrors(errorSummary, controls);
+    const name = controls.get("name").control.value;
+    const invalid = [...controls.entries()].find(([field, { control }]) => (
+      !control.checkValidity()
+      || (field === "name" && (name !== name.trim() || !name.trim()))
+      || (field === "color" && !/^#[0-9A-Fa-f]{6}$/.test(control.value))
+    ));
+    if (invalid) {
+      const [field, { control, fieldError }] = invalid;
+      fieldError.textContent = field === "name"
+        ? "Escribe un nombre de hasta 50 caracteres, sin espacios al inicio o al final."
+        : "Selecciona un color válido.";
+      control.setAttribute("aria-invalid", "true");
+      control.focus();
+      return;
+    }
+
+    save.disabled = true;
+    cancel.disabled = true;
+    try {
+      await onSave({ name, color: controls.get("color").control.value.toUpperCase() });
+      closeModal(dialog);
+    } catch (error) {
+      if (error.status === 400) {
+        displayServerError(errorSummary, controls, error.message);
+      } else {
+        errorSummary.textContent = error.message || "No se pudo crear la categoría. Inténtalo de nuevo.";
+        errorSummary.hidden = false;
+      }
+    } finally {
+      save.disabled = false;
+      cancel.disabled = false;
+    }
+  });
+
+  openModal(dialog);
+  controls.get("name").control.focus();
+  return dialog;
+}
+
 export function confirmModal({ title, message, confirmLabel = "Eliminar" }) {
   const dialog = createDialog();
   const panel = createPanel(dialog, title);
@@ -158,6 +258,7 @@ export function confirmModal({ title, message, confirmLabel = "Eliminar" }) {
   confirm.type = "button";
   actions.append(cancel, confirm);
   panel.append(description, actions);
+  dialog.append(panel);
   document.body.append(dialog);
 
   return new Promise((resolve) => {
@@ -300,6 +401,9 @@ function validationMessage(name, control) {
   if (name === "title" && control.validity.tooLong) {
     return "El título no puede superar 200 caracteres.";
   }
+  if (name === "description" && control.validity.tooLong) {
+    return "La descripción no puede superar 500 caracteres.";
+  }
   if (name === "categoryId" && control.validity.valueMissing) {
     return "Selecciona una categoría.";
   }
@@ -313,7 +417,15 @@ function displayServerError(summary, controls, message) {
   summary.textContent = message || "Revisa los datos del formulario.";
   summary.hidden = false;
   const lowerMessage = summary.textContent.toLowerCase();
-  const target = [...controls.entries()].find(([name]) => lowerMessage.includes(name.toLowerCase()));
+  const fieldAliases = {
+    description: ["descrip"],
+    name: ["nombre", "categoría"],
+    color: ["color"]
+  };
+  const target = [...controls.entries()].find(([name]) => (
+    lowerMessage.includes(name.toLowerCase())
+    || (fieldAliases[name] ?? []).some((alias) => lowerMessage.includes(alias))
+  ));
   const first = target ?? [...controls.entries()].find(([name]) => ["title", "categoryId", "remindAt", "status", "priority", "taskId"].includes(name));
   if (first) {
     const { control, fieldError } = first[1];

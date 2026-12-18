@@ -1,22 +1,30 @@
 # Contrato de la API
 
-Contrato basado en los controladores, DTOs, servicios y configuración de seguridad del backend.
+Contrato basado en los controladores, DTOs, servicios y configuración de seguridad del backend, con los cambios de la versión 1.1 (categorías propias, descripción corta, `completedAt` e histórico).
 
 - **URL base local:** `http://localhost:8080`
 - **Autenticación:** JWT stateless. En las rutas protegidas enviar `Authorization: Bearer <token>` y `Accept: application/json`. En solicitudes con cuerpo JSON, enviar también `Content-Type: application/json`.
 - **Roles:** `USER` y `ADMIN`. El registro público siempre crea un usuario `USER`; el cliente no envía ni elige el rol.
 - Los IDs son números enteros (`Long`). Los campos de texto son cadenas. Los campos marcados como opcionales pueden omitirse o enviarse como `null`, según se indica.
-- Todas las tareas y recordatorios devueltos o modificados en sus endpoints pertenecen al usuario autenticado. Si el recurso no existe o pertenece a otro usuario, el backend responde `404`.
+- Todas las tareas, recordatorios y categorías personalizadas devueltos o modificados pertenecen al usuario autenticado. Si el recurso no existe o pertenece a otro usuario, el backend responde `404`.
+
+## Cambios de la versión 1.1
+
+- **Categorías propias:** `POST /api/categories` y `DELETE /api/categories/{id}`. Las 3 categorías base siguen existiendo para todos y no se pueden eliminar.
+- `GET /api/categories` devuelve ahora el campo `builtIn` y solo las categorías visibles para el usuario (las base y las propias).
+- **Descripción corta:** `description` de tareas y recordatorios admite hasta 500 caracteres.
+- **Tareas:** nuevo campo de respuesta `completedAt`, que alimenta el histórico.
+- Nuevo código HTTP `409 Conflict` para eliminar categorías que no se pueden borrar.
 
 ## Fechas y enumeraciones
 
 - `dueDate`: fecha ISO `yyyy-MM-dd`, por ejemplo `"2026-12-19"`. Corresponde a una fecha sin hora ni zona horaria.
-- `remindAt`, `createdAt` y `updatedAt`: fecha-hora ISO local, por ejemplo `"2026-12-19T14:30:00"`. No lleva zona horaria ni sufijo `Z`.
+- `remindAt`, `completedAt`, `createdAt` y `updatedAt`: fecha-hora ISO local, por ejemplo `"2026-12-19T14:30:00"`. No lleva zona horaria ni sufijo `Z`.
 - Los filtros `from` y `to` de tareas reciben fechas ISO `yyyy-MM-dd`; los de recordatorios reciben fecha-hora ISO local `yyyy-MM-dd'T'HH:mm:ss`.
 - `status` (tareas): `PENDIENTE`, `EN_PROGRESO`, `COMPLETADO`.
 - `priority` (tareas): `BAJA`, `MEDIA`, `ALTA`.
 - `recurrence` (recordatorios): `NINGUNA`, `DIARIA`, `SEMANAL`, `MENSUAL`. Si se omite o es `null` al crear o actualizar un recordatorio, se guarda `NINGUNA`.
-- `active` es booleano. Los endpoints para pausar y reanudar actualizan este valor.
+- `active` es booleano. Los endpoints para pausar y reanudar actualizan este valor. El backend nunca cambia `active` por su cuenta, ni siquiera cuando la fecha del recordatorio ya pasó.
 
 ## Auth
 
@@ -76,6 +84,91 @@ Respuesta `200 OK`:
 
 Credenciales inválidas producen `401 Unauthorized`.
 
+## Categories
+
+Existen dos tipos de categorías:
+
+- **Base (`builtIn: true`):** Trabajo, Vida General y Personal / Estudio. Son compartidas, las ven todos los usuarios y no se pueden eliminar.
+- **Propias (`builtIn: false`):** las crea cada usuario. Solo las ve y las usa quien las creó.
+
+Al crear o editar tareas y recordatorios, `categoryId` debe corresponder a una categoría visible para el usuario (base o propia). Si no, responde `400 Bad Request`.
+
+### Listar categorías
+
+`GET /api/categories` — Requiere token; disponible para `USER` y `ADMIN`. No acepta parámetros de consulta.
+
+Devuelve las categorías base y las propias del usuario, primero las base y luego las propias, cada grupo ordenado por ID.
+
+Respuesta `200 OK`:
+
+```json
+[
+  {
+    "id": 1,
+    "name": "Trabajo",
+    "color": "#4F46E5",
+    "builtIn": true
+  },
+  {
+    "id": 2,
+    "name": "Vida General",
+    "color": "#16A34A",
+    "builtIn": true
+  },
+  {
+    "id": 3,
+    "name": "Personal / Estudio",
+    "color": "#EA580C",
+    "builtIn": true
+  },
+  {
+    "id": 4,
+    "name": "Gimnasio",
+    "color": "#DB2777",
+    "builtIn": false
+  }
+]
+```
+
+### Crear categoría
+
+`POST /api/categories` — Requiere token; disponible para `USER` y `ADMIN`.
+
+Body:
+
+```json
+{
+  "name": "Gimnasio",
+  "color": "#DB2777"
+}
+```
+
+`name`: obligatorio, entre 1 y 50 caracteres, sin espacios al inicio ni al final. No puede repetirse (sin distinguir mayúsculas) entre las categorías visibles para el usuario. `color`: obligatorio, formato hexadecimal `#RRGGBB`. Cada usuario puede tener hasta 15 categorías propias.
+
+Respuesta `201 Created`:
+
+```json
+{
+  "id": 4,
+  "name": "Gimnasio",
+  "color": "#DB2777",
+  "builtIn": false
+}
+```
+
+Errores `400 Bad Request`: nombre vacío o demasiado largo, color inválido, nombre duplicado o límite de categorías alcanzado.
+
+### Eliminar categoría
+
+`DELETE /api/categories/{id}` — `id`: entero positivo. Requiere token; disponible para `USER` y `ADMIN`.
+
+Respuesta `204 No Content`; no devuelve body.
+
+Errores:
+
+- `404 Not Found`: la categoría no existe o es propia de otro usuario.
+- `409 Conflict`: la categoría es base (`builtIn: true`) o todavía tiene tareas o recordatorios asociados. El mensaje indica el motivo, por ejemplo `"No se puede eliminar: la categoría tiene tareas o recordatorios"`. El cliente debe mover o eliminar esos elementos antes de reintentar.
+
 ## Tasks
 
 Todos los endpoints requieren token; disponibles para `USER` y `ADMIN`.
@@ -106,6 +199,7 @@ Respuesta `200 OK` (lista; puede estar vacía):
     "status": "PENDIENTE",
     "priority": "ALTA",
     "dueDate": "2026-12-19",
+    "completedAt": null,
     "categoryId": 1,
     "categoryName": "Trabajo",
     "categoryColor": "#4F46E5",
@@ -114,6 +208,8 @@ Respuesta `200 OK` (lista; puede estar vacía):
   }
 ]
 ```
+
+`completedAt` es `null` mientras la tarea no esté en `COMPLETADO`. Se asigna con la fecha y hora actuales cuando la tarea pasa a `COMPLETADO` (por `PATCH` de estado o por `PUT`) y vuelve a `null` si se mueve a otro estado. Si la tarea ya estaba completada y se vuelve a guardar sin cambiar el estado, conserva su valor.
 
 ### Obtener tarea
 
@@ -138,7 +234,7 @@ Body:
 }
 ```
 
-`title` es obligatorio y admite hasta 200 caracteres; `status`, `priority` y `categoryId` son obligatorios; `categoryId` debe ser positivo. `description` y `dueDate` son opcionales y aceptan `null`.
+`title` es obligatorio y admite hasta 200 caracteres; `status`, `priority` y `categoryId` son obligatorios; `categoryId` debe ser positivo y corresponder a una categoría visible para el usuario. `description` es opcional, admite hasta 500 caracteres y acepta `null`; `dueDate` es opcional y acepta `null`.
 
 Respuesta `201 Created` (ejemplo: el mismo JSON de tarea mostrado en `GET /api/tasks`).
 
@@ -162,7 +258,7 @@ Body:
 
 `status` es obligatorio y debe ser un valor válido del enum.
 
-Respuesta `200 OK` (ejemplo: el mismo JSON de tarea mostrado en `GET /api/tasks`, con el estado actualizado).
+Respuesta `200 OK` (ejemplo: el mismo JSON de tarea mostrado en `GET /api/tasks`, con el estado actualizado y `completedAt` según la regla anterior).
 
 ### Eliminar tarea
 
@@ -233,7 +329,7 @@ Body:
 }
 ```
 
-`title` es obligatorio y admite hasta 200 caracteres; `remindAt` y `categoryId` son obligatorios; `categoryId` y, si se envía, `taskId` deben ser positivos. `description`, `recurrence` y `taskId` son opcionales y aceptan `null`. `taskId`, si se proporciona, debe identificar una tarea propia del usuario.
+`title` es obligatorio y admite hasta 200 caracteres; `remindAt` y `categoryId` son obligatorios; `categoryId` y, si se envía, `taskId` deben ser positivos. `categoryId` debe corresponder a una categoría visible para el usuario. `description` (hasta 500 caracteres), `recurrence` y `taskId` son opcionales y aceptan `null`. `taskId`, si se proporciona, debe identificar una tarea propia del usuario.
 
 Respuesta `201 Created` (ejemplo: el mismo JSON de recordatorio mostrado en `GET /api/reminders`, con `active: true`).
 
@@ -261,33 +357,13 @@ Respuesta `200 OK` (ejemplo: el mismo JSON de recordatorio mostrado en `GET /api
 
 Respuesta `204 No Content`; no devuelve body.
 
-## Categories
+## Histórico
 
-### Listar categorías
+El histórico no tiene endpoints propios: se arma en el cliente con `GET /api/tasks` y `GET /api/reminders`. El backend nunca borra ni cambia el estado de una tarea o recordatorio por haber vencido, así que todo queda guardado hasta que el usuario lo elimine.
 
-`GET /api/categories` — Requiere token; disponible para `USER` y `ADMIN`. No acepta parámetros de consulta.
-
-Respuesta `200 OK` (lista ordenada por ID):
-
-```json
-[
-  {
-    "id": 1,
-    "name": "Trabajo",
-    "color": "#4F46E5"
-  },
-  {
-    "id": 2,
-    "name": "Vida General",
-    "color": "#16A34A"
-  },
-  {
-    "id": 3,
-    "name": "Personal / Estudio",
-    "color": "#EA580C"
-  }
-]
-```
+- **Tareas vencidas:** `dueDate` anterior a hoy y `status` distinto de `COMPLETADO`.
+- **Tareas completadas:** `status = COMPLETADO`, ordenadas por `completedAt` (más reciente primero).
+- **Recordatorios pasados:** `remindAt` anterior al momento actual y `recurrence = NINGUNA`.
 
 ## Admin / stats
 
@@ -348,7 +424,7 @@ Respuesta `200 OK`:
 }
 ```
 
-`tasksByStatus` contiene `status` y `taskCount`; `activeRemindersByCategory`, `categoryId`, `categoryName`, `color` y `activeReminderCount`; `tasksByPriority`, `priority` y `taskCount`; `activityByUser`, `userId`, `fullName`, `email`, `taskCount` y `reminderCount`. `overdueTasks` es el total de tareas vencidas no completadas.
+`tasksByStatus` contiene `status` y `taskCount`; `activeRemindersByCategory`, `categoryId`, `categoryName`, `color` y `activeReminderCount`; `tasksByPriority`, `priority` y `taskCount`; `activityByUser`, `userId`, `fullName`, `email`, `taskCount` y `reminderCount`. `overdueTasks` es el total de tareas vencidas no completadas. Las categorías propias de distintos usuarios aparecen como filas separadas en `activeRemindersByCategory`, aunque compartan nombre.
 
 Un token ausente o inválido produce `401 Unauthorized`; un token de `USER` produce `403 Forbidden`.
 
@@ -375,10 +451,11 @@ Códigos posibles definidos por los controladores y manejadores de excepción:
 | Código | Uso |
 |---|---|
 | `200 OK` | Lecturas, actualizaciones y acciones de pausa/reanudación exitosas. |
-| `201 Created` | Registro y creación de tareas o recordatorios. |
+| `201 Created` | Registro y creación de tareas, recordatorios o categorías. |
 | `204 No Content` | Eliminación exitosa, sin body. |
-| `400 Bad Request` | Validación, JSON o enums/formato inválidos, filtros inválidos, rango de fechas invertido, categoría inexistente o correo duplicado. |
+| `400 Bad Request` | Validación, JSON o enums/formato inválidos, filtros inválidos, rango de fechas invertido, categoría inexistente o no visible, correo duplicado, nombre de categoría duplicado o límite de categorías alcanzado. |
 | `401 Unauthorized` | Login con credenciales inválidas o solicitud a ruta protegida sin autenticación válida. |
 | `403 Forbidden` | Usuario sin rol autorizado, por ejemplo `USER` en `/api/admin/**`. |
-| `404 Not Found` | Tarea o recordatorio inexistente o no perteneciente al usuario; tarea relacionada no encontrada. |
+| `404 Not Found` | Tarea, recordatorio o categoría inexistente o no perteneciente al usuario; tarea relacionada no encontrada. |
+| `409 Conflict` | Eliminar una categoría base o una categoría con tareas o recordatorios asociados. |
 | `500 Internal Server Error` | Error inesperado del servidor. |

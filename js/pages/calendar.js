@@ -100,7 +100,7 @@ async function fetchEvents(fetchInfo, successCallback, failureCallback) {
     }
     const [tasks, reminders] = await Promise.all(requests);
     successCallback([
-      ...tasks.map(taskEvent),
+      ...tasks.filter((task) => task.dueDate).map(taskEvent),
       ...reminders.flatMap((reminder) => reminderEvents(reminder, fetchInfo.start, fetchInfo.end))
     ]);
   } catch (error) {
@@ -115,6 +115,7 @@ function taskEvent(task) {
     title: task.title,
     start: task.dueDate,
     allDay: true,
+    color: task.categoryColor,
     classNames: ["calendar-event", "calendar-task-event", categoryClass(task.categoryId)],
     extendedProps: { kind: "task", record: task }
   };
@@ -157,6 +158,7 @@ function reminderEvents(reminder, rangeStart, rangeEnd) {
         title: reminder.title,
         start,
         allDay: false,
+        color: reminder.categoryColor,
         classNames: ["calendar-event", "calendar-reminder-event", categoryClass(reminder.categoryId)],
         extendedProps: { kind: "reminder", record: reminder, occurrence: start }
       });

@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0f0a14">
   <title>Categoría | Pilaspues</title>
-  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="css/variables.css">
-  <link rel="stylesheet" href="css/base.css">
-  <link rel="stylesheet" href="css/layout.css">
-  <link rel="stylesheet" href="css/components.css">
-  <link rel="stylesheet" href="css/board.css">
-  <script type="module" src="js/pages/category.js"></script>
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../css/variables.css">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/layout.css">
+  <link rel="stylesheet" href="../css/components.css">
+  <link rel="stylesheet" href="../css/board.css">
+  <script type="module" src="../js/pages/category.js"></script>
 </head>
 <body class="app-page">
   <div class="app-shell">
@@ -49,6 +49,10 @@
           <label class="filter-control" for="category-select">Categoría
             <select id="category-select" data-category-select></select>
           </label>
+          <div class="category-management-actions">
+            <button class="button button-secondary" type="button" data-create-category>Nueva categoría</button>
+            <button class="button button-quiet" type="button" data-delete-category disabled>Eliminar categoría</button>
+          </div>
           <label class="filter-control" for="priority-filter">Prioridad
             <select id="priority-filter" data-priority-filter>
               <option value="">Todas</option>

@@ -1,6 +1,6 @@
 import { requireAuth } from "../auth.js";
 import { del, get, patch, post, put } from "../api.js";
-import { confirmModal, showEntityModal } from "../modal.js";
+import { confirmModal, showCategoryModal, showEntityModal } from "../modal.js";
 import { formatDate, formatDateTime, setupShell, showToast } from "../ui.js";
 
 const session = requireAuth();
@@ -9,6 +9,7 @@ const priorityFilter = document.querySelector("[data-priority-filter]");
 const taskSearch = document.querySelector("[data-task-search]");
 const board = document.querySelector("[data-board]");
 const reminderList = document.querySelector("[data-reminder-list]");
+const deleteCategoryButton = document.querySelector("[data-delete-category]");
 const statuses = ["PENDIENTE", "EN_PROGRESO", "COMPLETADO"];
 const statusNames = {
   PENDIENTE: "Pendiente",
@@ -45,6 +46,8 @@ async function initializeCategoryPage() {
   });
   document.querySelector("[data-new-task]").addEventListener("click", () => openTaskModal());
   document.querySelector("[data-new-reminder]").addEventListener("click", () => openReminderModal());
+  document.querySelector("[data-create-category]").addEventListener("click", createCategory);
+  deleteCategoryButton.addEventListener("click", deleteCategory);
 
   board.addEventListener("click", handleTaskAction);
   board.addEventListener("change", handleTaskChange);
@@ -65,10 +68,7 @@ async function initializeCategoryPage() {
       throw new Error("No hay categorías disponibles.");
     }
     for (const category of state.categories) {
-      const option = document.createElement("option");
-      option.value = String(category.id);
-      option.textContent = category.name;
-      categorySelect.append(option);
+      appendCategoryOption(category);
     }
     const requested = new URLSearchParams(window.location.search).get("category");
     const found = state.categories.some((category) => String(category.id) === requested);
@@ -87,6 +87,11 @@ async function selectCategory(value, pushHistory) {
   }
   state.selectedCategoryId = category.id;
   categorySelect.value = String(category.id);
+  deleteCategoryButton.disabled = category.builtIn !== false;
+  deleteCategoryButton.setAttribute(
+    "aria-label",
+    category.builtIn === false ? `Eliminar categoría ${category.name}` : "Las categorías base no se pueden eliminar"
+  );
   document.querySelector("[data-category-description]").textContent = `Tareas y recordatorios de ${category.name}.`;
   const url = new URL(window.location.href);
   url.searchParams.set("category", String(category.id));
@@ -96,6 +101,47 @@ async function selectCategory(value, pushHistory) {
     window.history.replaceState({ categoryId: category.id }, "", url);
   }
   await loadCategoryData();
+}
+
+function appendCategoryOption(category) {
+  const option = document.createElement("option");
+  option.value = String(category.id);
+  option.textContent = category.name;
+  categorySelect.append(option);
+}
+
+function createCategory() {
+  showCategoryModal({
+    onSave: async (payload) => {
+      const category = await post("/api/categories", payload);
+      state.categories.push(category);
+      appendCategoryOption(category);
+      showToast("Categoría creada.");
+      await selectCategory(category.id, true);
+    }
+  });
+}
+
+async function deleteCategory() {
+  const category = state.categories.find((item) => item.id === state.selectedCategoryId);
+  if (!category || category.builtIn !== false) {
+    return;
+  }
+  if (!await confirmModal({
+    title: "Eliminar categoría",
+    message: `¿Quieres eliminar “${category.name}”? Solo se puede eliminar si no tiene tareas ni recordatorios.`
+  })) {
+    return;
+  }
+  try {
+    await del(`/api/categories/${category.id}`);
+    state.categories = state.categories.filter((item) => item.id !== category.id);
+    categorySelect.querySelector(`option[value="${category.id}"]`)?.remove();
+    showToast("Categoría eliminada.");
+    await selectCategory(state.categories[0].id, true);
+  } catch (error) {
+    showToast(error.message || "No se pudo eliminar la categoría.", "error");
+  }
 }
 
 async function loadCategoryData() {

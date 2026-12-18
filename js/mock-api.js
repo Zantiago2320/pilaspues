@@ -2,15 +2,16 @@ import { SESSION_KEYS } from "./config.js";
 
 const STORAGE_KEYS = Object.freeze({
   users: "pilaspues_users",
+  categories: "pilaspues_categories",
   tasks: "pilaspues_tasks",
   reminders: "pilaspues_reminders",
   counters: "pilaspues_id_counter"
 });
 
 const CATEGORIES = [
-  { id: 1, name: "Trabajo", color: "#4F46E5" },
-  { id: 2, name: "Vida General", color: "#16A34A" },
-  { id: 3, name: "Personal / Estudio", color: "#EA580C" }
+  { id: 1, name: "Trabajo", color: "#4F46E5", builtIn: true },
+  { id: 2, name: "Vida General", color: "#16A34A", builtIn: true },
+  { id: 3, name: "Personal / Estudio", color: "#EA580C", builtIn: true }
 ];
 const TASK_STATUSES = ["PENDIENTE", "EN_PROGRESO", "COMPLETADO"];
 const TASK_PRIORITIES = ["BAJA", "MEDIA", "ALTA"];
@@ -68,6 +69,7 @@ function seedTasks() {
     status,
     priority,
     dueDate: localDate(dueOffset),
+    completedAt: status === "COMPLETADO" ? now : null,
     categoryId,
     userId: 1,
     createdAt: now,
@@ -141,8 +143,19 @@ function ensureSeeded() {
   if (readStorage(STORAGE_KEYS.reminders) === null) {
     writeStorage(STORAGE_KEYS.reminders, seedReminders());
   }
+  if (readStorage(STORAGE_KEYS.categories) === null) {
+    writeStorage(STORAGE_KEYS.categories, []);
+  }
+  const largestCategoryId = loadCollection(STORAGE_KEYS.categories)
+    .reduce((largest, category) => Math.max(largest, Number(category.id) || 0), 3);
   if (readStorage(STORAGE_KEYS.counters) === null) {
-    writeStorage(STORAGE_KEYS.counters, { user: 2, task: 12, reminder: 9 });
+    writeStorage(STORAGE_KEYS.counters, { user: 2, task: 12, reminder: 9, category: largestCategoryId });
+  } else {
+    const counters = loadCounters();
+    if (!Number.isInteger(counters.category) || counters.category < largestCategoryId) {
+      counters.category = largestCategoryId;
+      writeStorage(STORAGE_KEYS.counters, counters);
+    }
   }
 }
 
@@ -168,7 +181,7 @@ function loadCounters() {
 
 function nextId(entity) {
   const counters = loadCounters();
-  counters[entity] += 1;
+  counters[entity] = Number(counters[entity] ?? 0) + 1;
   writeStorage(STORAGE_KEYS.counters, counters);
   return counters[entity];
 }
@@ -210,8 +223,19 @@ function isDateTime(value) {
   return !Number.isNaN(date.getTime()) && localDateFromDate(date) === value.slice(0, 10);
 }
 
+function visibleCategories(userId) {
+  const ownCategories = loadCollection(STORAGE_KEYS.categories)
+    .filter((category) => category.userId === userId)
+    .sort((a, b) => a.id - b.id)
+    .map(({ id, name, color }) => ({ id, name, color, builtIn: false }));
+  return [...CATEGORIES, ...ownCategories];
+}
+
 function categoryById(id) {
-  return CATEGORIES.find((category) => category.id === id);
+  const own = loadCollection(STORAGE_KEYS.categories).find((category) => category.id === id);
+  return own
+    ? { id: own.id, name: own.name, color: own.color, builtIn: false }
+    : CATEGORIES.find((category) => category.id === id);
 }
 
 function taskResponse(task) {
@@ -223,6 +247,7 @@ function taskResponse(task) {
     status: task.status,
     priority: task.priority,
     dueDate: task.dueDate,
+    completedAt: task.completedAt ?? null,
     categoryId: task.categoryId,
     categoryName: category.name,
     categoryColor: category.color,
@@ -288,9 +313,12 @@ function validateOptionalText(value, field, path) {
   if (value !== undefined && value !== null && typeof value !== "string") {
     errorResponse(400, `${field} debe ser texto`, path);
   }
+  if (typeof value === "string" && value.length > 500) {
+    errorResponse(400, `${field} no puede superar 500 caracteres`, path);
+  }
 }
 
-function validateTaskBody(body, path) {
+function validateTaskBody(body, path, user) {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     errorResponse(400, "El cuerpo de la solicitud no es válido", path);
   }
@@ -302,8 +330,8 @@ function validateTaskBody(body, path) {
     errorResponse(400, "La prioridad de la tarea no es válida", path);
   }
   const categoryId = positiveInteger(body.categoryId, "categoryId", path);
-  if (!categoryById(categoryId)) {
-    errorResponse(400, "La categoría no existe", path);
+  if (!visibleCategories(user.id).some((category) => category.id === categoryId)) {
+    errorResponse(400, "La categoría no existe o no está disponible", path);
   }
   validateOptionalText(body.description, "La descripción", path);
   if (body.dueDate !== undefined && body.dueDate !== null && !isDate(body.dueDate)) {
@@ -321,8 +349,8 @@ function validateReminderBody(body, path, user) {
     errorResponse(400, "remindAt es obligatorio y debe ser una fecha-hora válida", path);
   }
   const categoryId = positiveInteger(body.categoryId, "categoryId", path);
-  if (!categoryById(categoryId)) {
-    errorResponse(400, "La categoría no existe", path);
+  if (!visibleCategories(user.id).some((category) => category.id === categoryId)) {
+    errorResponse(400, "La categoría no existe o no está disponible", path);
   }
   validateOptionalText(body.description, "La descripción", path);
   if (body.recurrence !== undefined && body.recurrence !== null && !RECURRENCES.includes(body.recurrence)) {
@@ -417,12 +445,16 @@ function adminStats() {
   const users = loadCollection(STORAGE_KEYS.users);
   const tasks = loadCollection(STORAGE_KEYS.tasks);
   const reminders = loadCollection(STORAGE_KEYS.reminders);
+  const categories = [
+    ...CATEGORIES,
+    ...loadCollection(STORAGE_KEYS.categories).map(({ id, name, color }) => ({ id, name, color, builtIn: false }))
+  ];
   return {
     tasksByStatus: TASK_STATUSES.map((status) => ({
       status,
       taskCount: tasks.filter((task) => task.status === status).length
     })),
-    activeRemindersByCategory: CATEGORIES.map((category) => ({
+    activeRemindersByCategory: categories.map((category) => ({
       categoryId: category.id,
       categoryName: category.name,
       color: category.color,
@@ -498,7 +530,58 @@ async function request(method, rawPath, body, query) {
 
   const user = currentUser(path);
   if (method === "GET" && path === "/api/categories") {
-    return clone(CATEGORIES);
+    return visibleCategories(user.id);
+  }
+  if (method === "POST" && path === "/api/categories") {
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      errorResponse(400, "El cuerpo de la solicitud no es válido", path);
+    }
+    if (typeof body.name !== "string" || !body.name.trim() || body.name.length > 50 || body.name !== body.name.trim()) {
+      errorResponse(400, "El nombre debe tener entre 1 y 50 caracteres y no incluir espacios al inicio o al final", path);
+    }
+    if (typeof body.color !== "string" || !/^#[0-9A-Fa-f]{6}$/.test(body.color)) {
+      errorResponse(400, "El color debe tener formato hexadecimal #RRGGBB", path);
+    }
+    const categories = visibleCategories(user.id);
+    if (categories.some((category) => category.name.toLocaleLowerCase("es") === body.name.toLocaleLowerCase("es"))) {
+      errorResponse(400, "Ya existe una categoría con ese nombre", path);
+    }
+    const owned = loadCollection(STORAGE_KEYS.categories);
+    if (owned.filter((category) => category.userId === user.id).length >= 15) {
+      errorResponse(400, "No puedes crear más de 15 categorías propias", path);
+    }
+    const category = {
+      id: nextId("category"),
+      name: body.name,
+      color: body.color.toUpperCase(),
+      builtIn: false,
+      userId: user.id
+    };
+    owned.push(category);
+    saveCollection(STORAGE_KEYS.categories, owned);
+    return { id: category.id, name: category.name, color: category.color, builtIn: false };
+  }
+  if (method === "DELETE" && path.startsWith("/api/categories/")) {
+    const categoryMatch = path.match(/^\/api\/categories\/([^/]+)$/);
+    if (!categoryMatch) {
+      errorResponse(404, "La ruta solicitada no existe", path);
+    }
+    const id = positiveInteger(categoryMatch[1], "id", path);
+    if (CATEGORIES.some((category) => category.id === id)) {
+      errorResponse(409, "No se puede eliminar una categoría base", path);
+    }
+    const categories = loadCollection(STORAGE_KEYS.categories);
+    const category = categories.find((item) => item.id === id && item.userId === user.id);
+    if (!category) {
+      errorResponse(404, "La categoría no existe", path);
+    }
+    const hasItems = loadCollection(STORAGE_KEYS.tasks).some((task) => task.userId === user.id && task.categoryId === id)
+      || loadCollection(STORAGE_KEYS.reminders).some((reminder) => reminder.userId === user.id && reminder.categoryId === id);
+    if (hasItems) {
+      errorResponse(409, "No se puede eliminar: la categoría tiene tareas o recordatorios", path);
+    }
+    saveCollection(STORAGE_KEYS.categories, categories.filter((item) => item.id !== id));
+    return null;
   }
   if (method === "GET" && path === "/api/admin/stats") {
     if (user.role !== "ADMIN") {
@@ -512,11 +595,12 @@ async function request(method, rawPath, body, query) {
     return filterCollection(query, "tasks", path, tasks).map(taskResponse);
   }
   if (path === "/api/tasks" && method === "POST") {
-    const values = validateTaskBody(body, path);
+    const values = validateTaskBody(body, path, user);
     const now = localDateTime();
     const task = {
       id: nextId("task"),
       ...values,
+      completedAt: values.status === "COMPLETADO" ? now : null,
       userId: user.id,
       createdAt: now,
       updatedAt: now
@@ -538,7 +622,11 @@ async function request(method, rawPath, body, query) {
         errorResponse(400, "El estado de la tarea no es válido", path);
       }
       task.status = body.status;
-      task.updatedAt = localDateTime();
+      const now = localDateTime();
+      task.completedAt = body.status === "COMPLETADO"
+        ? (task.completedAt ?? now)
+        : null;
+      task.updatedAt = now;
       const tasks = loadCollection(STORAGE_KEYS.tasks);
       saveCollection(STORAGE_KEYS.tasks, tasks.map((item) => item.id === task.id ? task : item));
       return taskResponse(task);
@@ -551,8 +639,16 @@ async function request(method, rawPath, body, query) {
     }
     if (method === "PUT") {
       const task = resolveTask(path, user);
-      const values = validateTaskBody(body, path);
-      const updated = { ...task, ...values, id: task.id, userId: user.id, updatedAt: localDateTime() };
+      const values = validateTaskBody(body, path, user);
+      const now = localDateTime();
+      const updated = {
+        ...task,
+        ...values,
+        id: task.id,
+        userId: user.id,
+        completedAt: values.status === "COMPLETADO" ? (task.completedAt ?? now) : null,
+        updatedAt: now
+      };
       const tasks = loadCollection(STORAGE_KEYS.tasks);
       saveCollection(STORAGE_KEYS.tasks, tasks.map((item) => item.id === task.id ? updated : item));
       return taskResponse(updated);

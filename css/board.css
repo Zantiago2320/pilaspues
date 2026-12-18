@@ -154,6 +154,16 @@
   gap: 0.45rem;
 }
 
+.category-management-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.category-management-actions .button {
+  min-height: 2.35rem;
+}
+
 .category-search {
   flex: 1 1 16rem;
 }
@@ -297,65 +307,6 @@
   color: var(--purple-200);
   font-size: 1.7rem;
   line-height: 1;
-}
-
-.entity-dialog {
-  width: min(100% - 2rem, 42rem);
-  max-width: none;
-  max-height: min(90vh, 56rem);
-  margin: auto;
-  padding: 0;
-  overflow: auto;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-large);
-  background: var(--surface-700);
-  color: var(--text-main);
-  box-shadow: var(--shadow-card);
-}
-
-.entity-dialog::backdrop {
-  background: rgba(var(--scrim-rgb), 0.78);
-  backdrop-filter: blur(4px);
-}
-
-.entity-modal-panel {
-  width: 100%;
-}
-
-.entity-modal-panel h2 {
-  margin-bottom: 1.2rem;
-}
-
-.entity-form {
-  display: grid;
-  gap: 1rem;
-}
-
-.modal-error-summary {
-  margin: 0;
-}
-
-.modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.65rem;
-  margin-top: 0.5rem;
-}
-
-.modal-description {
-  color: var(--text-muted);
-  line-height: 1.6;
-}
-
-.button-danger {
-  border-color: rgba(var(--danger-rgb), 0.55);
-  background: rgba(var(--danger-rgb), 0.14);
-  color: var(--danger);
-}
-
-.button-danger:hover {
-  border-color: var(--danger);
-  background: rgba(var(--danger-rgb), 0.24);
 }
 
 @media (max-width: 720px) {
