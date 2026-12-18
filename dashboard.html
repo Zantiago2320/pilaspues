@@ -33,8 +33,49 @@
         <div class="topbar-user"><span class="user-greeting">Hola, <strong data-user-name>Usuario</strong></span><button class="button button-quiet button-small" type="button" data-logout>Salir</button></div>
       </header>
       <main class="page-main">
-        <section class="page-heading" aria-labelledby="page-title"><div><p class="eyebrow">Tu día en perspectiva</p><h1 id="page-title">Inicio</h1><p class="page-description">Tus recordatorios y tareas, en un solo lugar.</p></div></section>
-        <section class="placeholder-panel" aria-label="Contenido próximamente"><span class="placeholder-icon" aria-hidden="true">✦</span><h2>Próximamente</h2><p>Estamos preparando tu resumen de tareas y recordatorios.</p></section>
+        <section class="page-heading dashboard-heading" aria-labelledby="page-title">
+          <div>
+            <p class="eyebrow">Tu día en perspectiva</p>
+            <h1 id="page-title">Inicio</h1>
+            <p class="page-description">Tus recordatorios y tareas, en un solo lugar.</p>
+          </div>
+          <div class="dashboard-create-actions">
+            <button class="button button-secondary" type="button" data-new-reminder>Nuevo recordatorio</button>
+            <button class="button button-primary" type="button" data-new-task>Nueva tarea</button>
+          </div>
+        </section>
+
+        <section class="summary-grid" aria-label="Resumen de tareas y recordatorios" aria-live="polite">
+          <article class="summary-card"><span>Pendientes</span><strong data-summary="PENDIENTE">—</strong></article>
+          <article class="summary-card"><span>En progreso</span><strong data-summary="EN_PROGRESO">—</strong></article>
+          <article class="summary-card"><span>Completadas</span><strong data-summary="COMPLETADO">—</strong></article>
+          <article class="summary-card"><span>Vencidas</span><strong data-summary="overdue">—</strong></article>
+          <article class="summary-card"><span>Recordatorios activos</span><strong data-summary="activeReminders">—</strong></article>
+        </section>
+
+        <section class="dashboard-section" aria-labelledby="reminders-title">
+          <div class="section-heading">
+            <div><p class="eyebrow">A tiempo</p><h2 id="reminders-title">Recordatorios</h2></div>
+            <label class="filter-control" for="reminder-filter">Mostrar
+              <select id="reminder-filter" data-reminder-filter>
+                <option value="true">Activos</option>
+                <option value="false">Pausados</option>
+              </select>
+            </label>
+          </div>
+          <div class="reminder-list" data-reminder-list aria-live="polite">
+            <p class="loading-message">Cargando recordatorios…</p>
+          </div>
+        </section>
+
+        <section class="dashboard-section" aria-labelledby="tasks-title">
+          <div class="section-heading">
+            <div><p class="eyebrow">Organiza tu trabajo</p><h2 id="tasks-title">Tablero de tareas</h2></div>
+          </div>
+          <div class="board-columns" data-board aria-live="polite">
+            <p class="loading-message">Cargando tareas…</p>
+          </div>
+        </section>
       </main>
     </div>
   </div>

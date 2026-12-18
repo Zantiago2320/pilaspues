@@ -33,8 +33,52 @@
         <div class="topbar-user"><span class="user-greeting">Hola, <strong data-user-name>Usuario</strong></span><button class="button button-quiet button-small" type="button" data-logout>Salir</button></div>
       </header>
       <main class="page-main">
-        <section class="page-heading" aria-labelledby="page-title"><div><p class="eyebrow">Vista filtrada</p><h1 id="page-title">Categoría</h1><p class="page-description">Consulta las tareas y recordatorios de una categoría.</p></div></section>
-        <section class="placeholder-panel" aria-label="Contenido próximamente"><span class="placeholder-icon" aria-hidden="true">✦</span><h2>Próximamente</h2><p>La vista de tareas por categoría estará disponible pronto.</p></section>
+        <section class="page-heading category-heading" aria-labelledby="page-title">
+          <div>
+            <p class="eyebrow">Vista filtrada</p>
+            <h1 id="page-title">Categoría</h1>
+            <p class="page-description" data-category-description>Consulta las tareas y recordatorios de una categoría.</p>
+          </div>
+          <div class="dashboard-create-actions">
+            <button class="button button-secondary" type="button" data-new-reminder>Nuevo recordatorio</button>
+            <button class="button button-primary" type="button" data-new-task>Nueva tarea</button>
+          </div>
+        </section>
+
+        <section class="category-controls" aria-label="Filtros de categoría">
+          <label class="filter-control" for="category-select">Categoría
+            <select id="category-select" data-category-select></select>
+          </label>
+          <label class="filter-control" for="priority-filter">Prioridad
+            <select id="priority-filter" data-priority-filter>
+              <option value="">Todas</option>
+              <option value="ALTA">Alta</option>
+              <option value="MEDIA">Media</option>
+              <option value="BAJA">Baja</option>
+            </select>
+          </label>
+          <label class="filter-control category-search" for="task-search">Buscar por título
+            <input id="task-search" type="search" data-task-search placeholder="Escribe para buscar">
+          </label>
+        </section>
+
+        <section class="dashboard-section" aria-labelledby="category-reminders-title">
+          <div class="section-heading">
+            <div><p class="eyebrow">De esta categoría</p><h2 id="category-reminders-title">Recordatorios</h2></div>
+          </div>
+          <div class="reminder-list" data-reminder-list aria-live="polite">
+            <p class="loading-message">Cargando recordatorios…</p>
+          </div>
+        </section>
+
+        <section class="dashboard-section" aria-labelledby="category-tasks-title">
+          <div class="section-heading">
+            <div><p class="eyebrow">Organiza tu trabajo</p><h2 id="category-tasks-title">Tablero de tareas</h2></div>
+          </div>
+          <div class="board-columns" data-board aria-live="polite">
+            <p class="loading-message">Cargando tareas…</p>
+          </div>
+        </section>
       </main>
     </div>
   </div>

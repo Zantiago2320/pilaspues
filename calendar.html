@@ -11,6 +11,8 @@
   <link rel="stylesheet" href="css/layout.css">
   <link rel="stylesheet" href="css/components.css">
   <link rel="stylesheet" href="css/calendar.css">
+  <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@fullcalendar/core@6.1.15/locales-all.global.min.js"></script>
   <script type="module" src="js/pages/calendar.js"></script>
 </head>
 <body class="app-page">
@@ -33,8 +35,37 @@
         <div class="topbar-user"><span class="user-greeting">Hola, <strong data-user-name>Usuario</strong></span><button class="button button-quiet button-small" type="button" data-logout>Salir</button></div>
       </header>
       <main class="page-main">
-        <section class="page-heading" aria-labelledby="page-title"><div><p class="eyebrow">Planifica con claridad</p><h1 id="page-title">Calendario</h1><p class="page-description">Revisa tus tareas y recordatorios por fecha.</p></div></section>
-        <section class="placeholder-panel" aria-label="Contenido próximamente"><span class="placeholder-icon" aria-hidden="true">✦</span><h2>Próximamente</h2><p>El calendario con filtro por categoría estará disponible pronto.</p></section>
+        <section class="page-heading calendar-page-heading" aria-labelledby="page-title">
+          <div>
+            <p class="eyebrow">Planifica con claridad</p>
+            <h1 id="page-title">Calendario</h1>
+            <p class="page-description">Revisa tus tareas y recordatorios por fecha.</p>
+          </div>
+          <div class="calendar-create-actions">
+            <button class="button button-secondary" type="button" data-new-calendar-reminder>Nuevo recordatorio</button>
+            <button class="button button-primary" type="button" data-new-calendar-task>Nueva tarea</button>
+          </div>
+        </section>
+        <section class="calendar-shell" aria-label="Calendario de tareas y recordatorios">
+          <div class="calendar-toolbar">
+            <label class="filter-control" for="calendar-category">Categoría
+              <select id="calendar-category" data-calendar-category>
+                <option value="">Todas las categorías</option>
+              </select>
+            </label>
+            <fieldset class="calendar-visibility">
+              <legend>Mostrar</legend>
+              <label><input type="checkbox" data-show-tasks checked> <span>Tareas</span></label>
+              <label><input type="checkbox" data-show-reminders checked> <span>Recordatorios</span></label>
+            </fieldset>
+            <div class="calendar-legend" aria-label="Tipo de evento">
+              <span><span class="calendar-legend-icon task-legend-icon" aria-hidden="true">✓</span> Tarea</span>
+              <span><span class="calendar-legend-icon reminder-legend-icon" aria-hidden="true">◷</span> Recordatorio</span>
+            </div>
+          </div>
+          <div id="calendar" class="calendar-grid" aria-label="Calendario"></div>
+          <p class="calendar-help">Selecciona un evento para editarlo o un espacio libre para crear una tarea.</p>
+        </section>
       </main>
     </div>
   </div>
