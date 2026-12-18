@@ -276,6 +276,43 @@
   box-shadow: var(--shadow-card);
 }
 
+.local-reset-dialog {
+  width: min(100% - 2rem, 34rem);
+  max-width: none;
+  max-height: min(90vh, 52rem);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-large);
+  background: var(--surface-700);
+  color: var(--text-main);
+  box-shadow: var(--shadow-card);
+}
+
+.local-reset-dialog::backdrop {
+  background: rgba(var(--scrim-rgb), 0.76);
+}
+
+.local-reset-dialog-panel {
+  padding: clamp(1.25rem, 4vw, 2rem);
+}
+
+.local-reset-dialog-panel h2 {
+  margin-bottom: 0.75rem;
+}
+
+.local-reset-dialog-panel p {
+  margin-bottom: 1.5rem;
+  color: var(--text-muted);
+}
+
+.local-reset-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.65rem;
+}
+
 @media (max-width: 520px) {
   .placeholder-panel {
     min-height: 16rem;

@@ -5,24 +5,37 @@ export function saveSession(authResponse) {
     throw new Error("La respuesta de inicio de sesión no contiene un token válido.");
   }
 
-  localStorage.setItem(SESSION_KEYS.token, authResponse.token);
-  localStorage.setItem(SESSION_KEYS.fullName, authResponse.fullName ?? "");
-  localStorage.setItem(SESSION_KEYS.email, authResponse.email ?? "");
-  localStorage.setItem(SESSION_KEYS.role, authResponse.role ?? "");
+  try {
+    localStorage.setItem(SESSION_KEYS.token, authResponse.token);
+    localStorage.setItem(SESSION_KEYS.fullName, authResponse.fullName ?? "");
+    localStorage.setItem(SESSION_KEYS.email, authResponse.email ?? "");
+    localStorage.setItem(SESSION_KEYS.role, authResponse.role ?? "");
+  } catch (error) {
+    throw new Error("No se pudo guardar la sesión en el navegador.", { cause: error });
+  }
 }
 
 export function getSession() {
-  const token = localStorage.getItem(SESSION_KEYS.token);
+  let token;
+  try {
+    token = localStorage.getItem(SESSION_KEYS.token);
+  } catch (error) {
+    throw new Error("No se pudo leer la sesión guardada en el navegador.", { cause: error });
+  }
   if (!token) {
     return null;
   }
 
-  return {
-    token,
-    fullName: localStorage.getItem(SESSION_KEYS.fullName) ?? "",
-    email: localStorage.getItem(SESSION_KEYS.email) ?? "",
-    role: localStorage.getItem(SESSION_KEYS.role) ?? ""
-  };
+  try {
+    return {
+      token,
+      fullName: localStorage.getItem(SESSION_KEYS.fullName) ?? "",
+      email: localStorage.getItem(SESSION_KEYS.email) ?? "",
+      role: localStorage.getItem(SESSION_KEYS.role) ?? ""
+    };
+  } catch (error) {
+    throw new Error("No se pudo leer la sesión guardada en el navegador.", { cause: error });
+  }
 }
 
 export function requireAuth() {
@@ -47,8 +60,12 @@ export function requireRole(role) {
 }
 
 export function logout() {
-  for (const key of Object.values(SESSION_KEYS)) {
-    localStorage.removeItem(key);
+  try {
+    for (const key of Object.values(SESSION_KEYS)) {
+      localStorage.removeItem(key);
+    }
+  } catch (error) {
+    throw new Error("No se pudo borrar la sesión guardada en el navegador.", { cause: error });
   }
   window.location.replace("index.html");
 }

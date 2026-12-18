@@ -152,6 +152,18 @@
   font-weight: 650;
 }
 
+.local-mode-label {
+  justify-self: start;
+  margin-top: 0.25rem;
+  font-size: 0.65rem;
+}
+
+.local-reset-button {
+  width: 100%;
+  margin-top: 1rem;
+  white-space: normal;
+}
+
 .topbar-user {
   display: flex;
   align-items: center;

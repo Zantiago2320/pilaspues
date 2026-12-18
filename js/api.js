@@ -1,6 +1,27 @@
-import { API_BASE_URL, SESSION_KEYS } from "./config.js";
+import { API_BASE_URL, SESSION_KEYS, USE_MOCK } from "./config.js";
+
+const mockApi = USE_MOCK ? import("./mock-api.js") : null;
 
 async function request(method, path, body, query) {
+  if (USE_MOCK) {
+    const mock = await mockApi;
+    try {
+      if (method === "GET") {
+        return await mock.get(path, query);
+      }
+      if (method === "DELETE") {
+        return await mock.del(path);
+      }
+      return await mock[method.toLowerCase()](path, body);
+    } catch (error) {
+      if (error.status === 401 && !path.startsWith("/api/auth/")) {
+        clearSession();
+        window.location.assign("index.html");
+      }
+      throw error;
+    }
+  }
+
   const url = new URL(path, API_BASE_URL);
 
   if (query && typeof query === "object") {
@@ -12,7 +33,7 @@ async function request(method, path, body, query) {
   }
 
   const headers = new Headers({ Accept: "application/json" });
-  const token = localStorage.getItem(SESSION_KEYS.token);
+  const token = readSessionToken();
   if (token) {
     headers.set("Authorization", `Bearer ${token}`);
   }
@@ -31,7 +52,7 @@ async function request(method, path, body, query) {
     throw new Error("No se pudo conectar con el servidor. Comprueba tu conexión e inténtalo de nuevo.", { cause: error });
   }
 
-  if (response.status === 401) {
+  if (response.status === 401 && !path.startsWith("/api/auth/")) {
     clearSession();
     window.location.assign("index.html");
   }
@@ -59,6 +80,7 @@ async function request(method, path, body, query) {
       : `La solicitud falló con el código HTTP ${response.status}.`;
     const error = new Error(message);
     error.status = response.status;
+    error.payload = payload;
     throw error;
   }
 
@@ -66,8 +88,20 @@ async function request(method, path, body, query) {
 }
 
 function clearSession() {
-  for (const key of Object.values(SESSION_KEYS)) {
-    localStorage.removeItem(key);
+  try {
+    for (const key of Object.values(SESSION_KEYS)) {
+      localStorage.removeItem(key);
+    }
+  } catch (error) {
+    throw new Error("No se pudo borrar la sesión guardada en el navegador.", { cause: error });
+  }
+}
+
+function readSessionToken() {
+  try {
+    return localStorage.getItem(SESSION_KEYS.token);
+  } catch (error) {
+    throw new Error("No se pudo leer la sesión guardada en el navegador.", { cause: error });
   }
 }
 
@@ -89,4 +123,12 @@ export function patch(path, body) {
 
 export function del(path) {
   return request("DELETE", path);
+}
+
+export async function resetMockData() {
+  if (!USE_MOCK) {
+    throw new Error("El restablecimiento solo está disponible en modo local.");
+  }
+  const mock = await mockApi;
+  return mock.resetMockData();
 }
