@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f0a14">
+  <title>Categoría | Pilaspues</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/board.css">
+  <script type="module" src="js/pages/category.js"></script>
+</head>
+<body class="app-page">
+  <div class="app-shell">
+    <aside class="sidebar" id="app-sidebar" aria-label="Navegación principal">
+      <a class="brand" href="dashboard.html"><span class="brand-mark" aria-hidden="true">P</span><span>Pilaspues</span></a>
+      <nav class="sidebar-nav">
+        <p class="nav-caption">Espacio de trabajo</p>
+        <a class="nav-link" href="dashboard.html"><span class="nav-icon" aria-hidden="true">⌂</span>Inicio</a>
+        <a class="nav-link" href="calendar.html"><span class="nav-icon" aria-hidden="true">▦</span>Calendario</a>
+        <a class="nav-link is-active" href="category.html" aria-current="page"><span class="nav-icon" aria-hidden="true">▤</span>Categorías</a>
+        <a class="nav-link" href="admin.html" data-admin-link hidden><span class="nav-icon" aria-hidden="true">▥</span>Reportes</a>
+      </nav>
+      <div class="sidebar-footer"><span class="sidebar-footer-mark" aria-hidden="true">✦</span><span>Organiza tu día,<br>un paso a la vez.</span></div>
+    </aside>
+    <div class="app-content">
+      <header class="topbar">
+        <button class="menu-toggle" type="button" aria-label="Abrir menú de navegación" aria-controls="app-sidebar" aria-expanded="false" data-menu-toggle><span aria-hidden="true">☰</span></button>
+        <div class="topbar-title"><span class="eyebrow">Espacio personal</span><strong>Categorías</strong></div>
+        <div class="topbar-user"><span class="user-greeting">Hola, <strong data-user-name>Usuario</strong></span><button class="button button-quiet button-small" type="button" data-logout>Salir</button></div>
+      </header>
+      <main class="page-main">
+        <section class="page-heading" aria-labelledby="page-title"><div><p class="eyebrow">Vista filtrada</p><h1 id="page-title">Categoría</h1><p class="page-description">Consulta las tareas y recordatorios de una categoría.</p></div></section>
+        <section class="placeholder-panel" aria-label="Contenido próximamente"><span class="placeholder-icon" aria-hidden="true">✦</span><h2>Próximamente</h2><p>La vista de tareas por categoría estará disponible pronto.</p></section>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

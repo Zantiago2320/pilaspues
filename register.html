@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f0a14">
+  <title>Crear cuenta | Pilaspues</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/auth.css">
+  <script type="module" src="js/pages/register.js"></script>
+</head>
+<body class="auth-page">
+  <main class="auth-layout">
+    <section class="auth-card" aria-labelledby="page-title">
+      <a class="brand brand-auth" href="index.html" aria-label="Pilaspues, inicio">
+        <span class="brand-mark" aria-hidden="true">P</span>
+        <span>Pilaspues</span>
+      </a>
+      <div class="auth-heading">
+        <p class="eyebrow">Empieza a organizarte</p>
+        <h1 id="page-title">Crea tu cuenta</h1>
+        <p>Regístrate para gestionar tus tareas y recordatorios.</p>
+      </div>
+      <div class="notice notice-error" id="form-error" role="alert" hidden></div>
+      <div class="notice notice-success" id="form-success" role="status" hidden></div>
+      <form id="register-form" novalidate>
+        <div class="form-field">
+          <label for="fullName">Nombre completo</label>
+          <input id="fullName" name="fullName" type="text" autocomplete="name" maxlength="120" required aria-describedby="fullName-error">
+          <p class="field-error" id="fullName-error" aria-live="polite"></p>
+        </div>
+        <div class="form-field">
+          <label for="email">Correo electrónico</label>
+          <input id="email" name="email" type="email" autocomplete="email" maxlength="190" required aria-describedby="email-error">
+          <p class="field-error" id="email-error" aria-live="polite"></p>
+        </div>
+        <div class="form-field">
+          <label for="password">Contraseña</label>
+          <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required aria-describedby="password-error password-hint">
+          <p class="field-hint" id="password-hint">Usa entre 8 y 72 caracteres.</p>
+          <p class="field-error" id="password-error" aria-live="polite"></p>
+        </div>
+        <button class="button button-primary button-full" type="submit">Crear cuenta</button>
+      </form>
+      <p class="auth-switch">¿Ya tienes cuenta? <a href="index.html">Iniciar sesión</a></p>
+    </section>
+  </main>
+</body>
+</html>
