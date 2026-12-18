@@ -14,6 +14,7 @@ public record TaskRequest(
         @Size(max = 200, message = "El título no puede superar 200 caracteres")
         String title,
 
+        @Size(max = 500, message = "La descripción no puede superar 500 caracteres")
         String description,
 
         @NotNull(message = "El estado es obligatorio")

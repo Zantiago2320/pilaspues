@@ -2,8 +2,8 @@ const TASK_FIELDS = [
   { name: "title", label: "Título", type: "text", required: true, maxLength: 200 },
   { name: "description", label: "Descripción", type: "textarea", maxLength: 500 },
   { name: "categoryId", label: "Categoría", type: "select", required: true, options: "categories" },
-  { name: "priority", label: "Prioridad", type: "select", required: true, values: ["BAJA", "MEDIA", "ALTA"] },
-  { name: "status", label: "Estado", type: "select", required: true, values: ["PENDIENTE", "EN_PROGRESO", "COMPLETADO"] },
+  { name: "priority", label: "Prioridad", type: "select", required: true, values: ["BAJA", "MEDIA", "ALTA"], defaultValue: "MEDIA" },
+  { name: "status", label: "Estado", type: "select", required: true, values: ["PENDIENTE", "EN_PROGRESO", "COMPLETADO"], defaultValue: "PENDIENTE" },
   { name: "dueDate", label: "Fecha de vencimiento", type: "date" }
 ];
 
@@ -358,7 +358,7 @@ function createControl(field, { categories, tasks, record, defaults }) {
     for (const [value, label] of options) {
       appendOption(control, value, label);
     }
-    control.value = value ?? (field.name === "recurrence" ? "NINGUNA" : "");
+    control.value = value ?? field.defaultValue ?? (field.name === "recurrence" ? "NINGUNA" : "");
   } else {
     control = document.createElement("input");
     control.type = field.type;

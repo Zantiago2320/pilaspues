@@ -90,27 +90,48 @@
 }
 
 .badge-priority-low {
-  border-color: rgba(var(--purple-200-rgb), 0.27);
-  background: rgba(var(--purple-200-rgb), 0.08);
-  color: var(--purple-200);
+  border-color: rgba(var(--success-rgb), 0.55);
+  background: rgba(var(--success-rgb), 0.16);
+  color: var(--success);
 }
 
 .badge-priority-medium {
-  border-color: rgba(var(--warning-rgb), 0.35);
-  background: rgba(var(--warning-rgb), 0.1);
+  border-color: rgba(var(--warning-rgb), 0.58);
+  background: rgba(var(--warning-rgb), 0.16);
   color: var(--warning);
 }
 
 .badge-priority-high {
-  border-color: rgba(var(--danger-rgb), 0.35);
-  background: rgba(var(--danger-rgb), 0.1);
+  border-color: rgba(var(--danger-rgb), 0.58);
+  background: rgba(var(--danger-rgb), 0.16);
   color: var(--danger);
 }
 
 .badge-category {
-  border-color: rgba(var(--purple-400-rgb), 0.36);
-  background: rgba(var(--purple-400-rgb), 0.12);
-  color: var(--purple-200);
+  border-color: var(--category-color, var(--purple-400));
+  background: color-mix(in srgb, var(--category-color, var(--purple-600)) 24%, var(--surface-700));
+  color: var(--text-main);
+}
+
+.badge-category::before {
+  width: 0.5rem;
+  height: 0.5rem;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--category-color, var(--purple-400));
+  content: "";
+}
+
+.history-closure-expired {
+  border-color: rgba(var(--danger-rgb), 0.58);
+  background: rgba(var(--danger-rgb), 0.16);
+  color: var(--danger);
+}
+
+.history-closure-user {
+  border-color: rgba(var(--success-rgb), 0.58);
+  background: rgba(var(--success-rgb), 0.16);
+  color: var(--success);
 }
 
 .form-field {

@@ -1,7 +1,7 @@
 import { requireAuth } from "../auth.js";
 import { get, post, put } from "../api.js";
 import { showEntityModal } from "../modal.js";
-import { setupShell, showToast } from "../ui.js";
+import { applyCategoryColor, setupShell, showToast } from "../ui.js";
 
 const session = requireAuth();
 const calendarElement = document.getElementById("calendar");
@@ -28,7 +28,10 @@ async function initializeCalendar() {
       categoryFilter.append(option);
     }
 
-    categoryFilter.addEventListener("change", () => state.calendar.refetchEvents());
+    categoryFilter.addEventListener("change", () => {
+      updateCategoryPreview();
+      state.calendar.refetchEvents();
+    });
     showTasksControl.addEventListener("change", () => state.calendar.refetchEvents());
     showRemindersControl.addEventListener("change", () => state.calendar.refetchEvents());
     document.querySelector("[data-new-calendar-task]").addEventListener("click", () => {
@@ -73,6 +76,7 @@ async function initializeCalendar() {
       }
     });
     state.calendar.render();
+    updateCategoryPreview();
   } catch (error) {
     calendarElement.textContent = error.message || "No se pudo iniciar el calendario.";
     showToast(error.message || "No se pudo cargar el calendario.", "error");
@@ -110,15 +114,27 @@ async function fetchEvents(fetchInfo, successCallback, failureCallback) {
 }
 
 function taskEvent(task) {
+  const closureLabel = task.closureReason === "TIME_EXPIRED"
+    ? "Cerrada por vencimiento"
+    : task.closureReason === "USER_COMPLETED"
+      ? "Finalizada por ti"
+      : "";
   return {
     id: `task-${task.id}`,
-    title: task.title,
+    title: closureLabel ? `${closureLabel}: ${task.title}` : task.title,
     start: task.dueDate,
     allDay: true,
     color: task.categoryColor,
     classNames: ["calendar-event", "calendar-task-event", categoryClass(task.categoryId)],
     extendedProps: { kind: "task", record: task }
   };
+}
+
+function updateCategoryPreview() {
+  const preview = document.querySelector("[data-calendar-category-preview]");
+  const category = state.categories.find((item) => String(item.id) === categoryFilter.value);
+  preview.textContent = category?.name ?? "Todas las categorías";
+  applyCategoryColor(preview, category?.color);
 }
 
 function reminderEvents(reminder, rangeStart, rangeEnd) {

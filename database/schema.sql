@@ -31,12 +31,16 @@ CREATE TABLE IF NOT EXISTS users (
 
 CREATE TABLE IF NOT EXISTS categories (
     id BIGINT NOT NULL AUTO_INCREMENT,
-    name VARCHAR(100) NOT NULL,
+    name VARCHAR(50) NOT NULL,
     color VARCHAR(7) NOT NULL,
+    built_in BOOLEAN NOT NULL DEFAULT FALSE,
+    owner_user_id BIGINT NULL,
     created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
     PRIMARY KEY (id),
-    CONSTRAINT uk_categories_name UNIQUE (name)
+    CONSTRAINT uk_categories_owner_name UNIQUE (owner_user_id, name),
+    KEY idx_categories_owner_user_id (owner_user_id),
+    CONSTRAINT fk_categories_owner FOREIGN KEY (owner_user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS tasks (
@@ -46,6 +50,8 @@ CREATE TABLE IF NOT EXISTS tasks (
     status VARCHAR(20) NOT NULL,
     priority VARCHAR(10) NOT NULL,
     due_date DATE NULL,
+    completed_at DATETIME(6) NULL,
+    closure_reason VARCHAR(20) NULL,
     category_id BIGINT NOT NULL,
     user_id BIGINT NOT NULL,
     created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
@@ -60,7 +66,8 @@ CREATE TABLE IF NOT EXISTS tasks (
     CONSTRAINT fk_tasks_category FOREIGN KEY (category_id) REFERENCES categories (id),
     CONSTRAINT fk_tasks_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
     CONSTRAINT chk_tasks_status CHECK (status IN ('PENDIENTE', 'EN_PROGRESO', 'COMPLETADO')),
-    CONSTRAINT chk_tasks_priority CHECK (priority IN ('BAJA', 'MEDIA', 'ALTA'))
+    CONSTRAINT chk_tasks_priority CHECK (priority IN ('BAJA', 'MEDIA', 'ALTA')),
+    CONSTRAINT chk_tasks_closure_reason CHECK (closure_reason IN ('USER_COMPLETED', 'TIME_EXPIRED') OR closure_reason IS NULL)
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS reminders (

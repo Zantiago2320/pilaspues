@@ -165,3 +165,10 @@ export function formatDateTime(dateTimeValue) {
   }
   return new Intl.DateTimeFormat("es", { dateStyle: "medium", timeStyle: "short" }).format(date);
 }
+
+export function applyCategoryColor(element, color) {
+  if (!(element instanceof HTMLElement) || typeof color !== "string" || !/^#[0-9A-Fa-f]{6}$/.test(color)) {
+    return;
+  }
+  element.style.setProperty("--category-color", color.toUpperCase());
+}

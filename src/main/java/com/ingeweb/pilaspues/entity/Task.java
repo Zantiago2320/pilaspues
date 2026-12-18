@@ -43,6 +43,13 @@ public class Task {
     @Column(name = "due_date")
     private LocalDate dueDate;
 
+    @Column(name = "completed_at")
+    private LocalDateTime completedAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "closure_reason", length = 20)
+    private TaskClosureReason closureReason;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "category_id", nullable = false, foreignKey = @ForeignKey(name = "fk_tasks_category"))
     private Category category;
@@ -76,6 +83,7 @@ public class Task {
         this.status = status;
         this.priority = priority;
         this.dueDate = dueDate;
+        updateClosure(null, status, LocalDateTime.now());
         this.category = category;
         this.user = user;
     }
@@ -88,16 +96,38 @@ public class Task {
             LocalDate dueDate,
             Category category
     ) {
+        TaskStatus previousStatus = this.status;
         this.title = title;
         this.description = description;
         this.status = status;
         this.priority = priority;
         this.dueDate = dueDate;
+        updateClosure(previousStatus, status, LocalDateTime.now());
         this.category = category;
     }
 
     public void updateStatus(TaskStatus status) {
+        TaskStatus previousStatus = this.status;
         this.status = status;
+        updateClosure(previousStatus, status, LocalDateTime.now());
+    }
+
+    public void closeForExpiration(LocalDateTime closedAt) {
+        if (status != TaskStatus.COMPLETADO) {
+            status = TaskStatus.COMPLETADO;
+            completedAt = closedAt;
+            closureReason = TaskClosureReason.TIME_EXPIRED;
+        }
+    }
+
+    private void updateClosure(TaskStatus previousStatus, TaskStatus nextStatus, LocalDateTime closedAt) {
+        if (nextStatus != TaskStatus.COMPLETADO) {
+            completedAt = null;
+            closureReason = null;
+        } else if (previousStatus != TaskStatus.COMPLETADO) {
+            completedAt = closedAt;
+            closureReason = TaskClosureReason.USER_COMPLETED;
+        }
     }
 
     public Long getId() {
@@ -122,6 +152,14 @@ public class Task {
 
     public LocalDate getDueDate() {
         return dueDate;
+    }
+
+    public LocalDateTime getCompletedAt() {
+        return completedAt;
+    }
+
+    public TaskClosureReason getClosureReason() {
+        return closureReason;
     }
 
     public Category getCategory() {

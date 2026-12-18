@@ -1,12 +1,14 @@
 import { requireAuth } from "../auth.js";
 import { del, get, patch, post, put } from "../api.js";
 import { confirmModal, showEntityModal } from "../modal.js";
-import { formatDate, formatDateTime, setupShell, showToast } from "../ui.js";
+import { applyCategoryColor, formatDate, formatDateTime, setupShell, showToast } from "../ui.js";
 
 const session = requireAuth();
 const board = document.querySelector("[data-board]");
 const reminderList = document.querySelector("[data-reminder-list]");
 const reminderFilter = document.querySelector("[data-reminder-filter]");
+const newTaskButton = document.querySelector("[data-new-task]");
+const newReminderButton = document.querySelector("[data-new-reminder]");
 const statusNames = {
   PENDIENTE: "Pendiente",
   EN_PROGRESO: "En progreso",
@@ -32,8 +34,8 @@ if (session) {
 }
 
 async function initializeDashboard() {
-  document.querySelector("[data-new-task]").addEventListener("click", () => openTaskModal());
-  document.querySelector("[data-new-reminder]").addEventListener("click", () => openReminderModal());
+  newTaskButton.addEventListener("click", () => openTaskModal());
+  newReminderButton.addEventListener("click", () => openReminderModal());
   reminderFilter.addEventListener("change", loadDashboard);
 
   board.addEventListener("click", handleBoardClick);
@@ -66,6 +68,8 @@ async function loadDashboard() {
     renderSummary();
     renderBoard();
     renderReminders(active);
+    newTaskButton.disabled = categories.length === 0;
+    newReminderButton.disabled = categories.length === 0;
   } catch (error) {
     board.replaceChildren(createMessage("No se pudieron cargar las tareas. Inténtalo de nuevo.", "empty-message"));
     reminderList.replaceChildren(createMessage("No se pudieron cargar los recordatorios. Inténtalo de nuevo.", "empty-message"));
@@ -74,6 +78,8 @@ async function loadDashboard() {
 }
 
 function setLoading() {
+  newTaskButton.disabled = true;
+  newReminderButton.disabled = true;
   board.replaceChildren(createMessage("Cargando tareas…", "loading-message"));
   reminderList.replaceChildren(createMessage("Cargando recordatorios…", "loading-message"));
 }
@@ -153,7 +159,15 @@ function createTaskCard(task) {
   const priorityClasses = { BAJA: "badge-priority-baja", MEDIA: "badge-priority-media", ALTA: "badge-priority-alta" };
   const priority = createBadge(task.priority, priorityClasses[task.priority] ?? "badge");
   const category = createBadge(task.categoryName, "badge-category");
+  applyCategoryColor(card, task.categoryColor);
+  applyCategoryColor(category, task.categoryColor);
   badges.append(priority, category);
+  if (task.status === "COMPLETADO") {
+    badges.append(createBadge(
+      task.closureReason === "TIME_EXPIRED" ? "Cerrada por vencimiento" : "Finalizada por ti",
+      task.closureReason === "TIME_EXPIRED" ? "badge history-closure-expired" : "badge history-closure-user"
+    ));
+  }
   card.append(badges);
 
   const dueDate = document.createElement("p");
@@ -212,8 +226,10 @@ function renderReminders(active) {
     title.textContent = reminder.title;
     const meta = document.createElement("div");
     meta.className = "reminder-meta";
+    const category = createBadge(reminder.categoryName, "badge-category");
+    applyCategoryColor(category, reminder.categoryColor);
     meta.append(
-      createBadge(reminder.categoryName, "badge-category"),
+      category,
       createBadge(recurrenceNames[reminder.recurrence] ?? reminder.recurrence, "badge")
     );
     const time = document.createElement("p");

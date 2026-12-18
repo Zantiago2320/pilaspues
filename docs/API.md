@@ -14,6 +14,7 @@ Contrato basado en los controladores, DTOs, servicios y configuración de seguri
 - `GET /api/categories` devuelve ahora el campo `builtIn` y solo las categorías visibles para el usuario (las base y las propias).
 - **Descripción corta:** `description` de tareas y recordatorios admite hasta 500 caracteres.
 - **Tareas:** nuevo campo de respuesta `completedAt`, que alimenta el histórico.
+- **Cierre de tareas:** `closureReason` distingue `USER_COMPLETED` y `TIME_EXPIRED`. Las tareas abiertas se cierran automáticamente al pasar su fecha límite.
 - Nuevo código HTTP `409 Conflict` para eliminar categorías que no se pueden borrar.
 
 ## Fechas y enumeraciones
@@ -25,6 +26,7 @@ Contrato basado en los controladores, DTOs, servicios y configuración de seguri
 - `priority` (tareas): `BAJA`, `MEDIA`, `ALTA`.
 - `recurrence` (recordatorios): `NINGUNA`, `DIARIA`, `SEMANAL`, `MENSUAL`. Si se omite o es `null` al crear o actualizar un recordatorio, se guarda `NINGUNA`.
 - `active` es booleano. Los endpoints para pausar y reanudar actualizan este valor. El backend nunca cambia `active` por su cuenta, ni siquiera cuando la fecha del recordatorio ya pasó.
+- `closureReason` (tareas): `USER_COMPLETED` cuando el usuario las finaliza y `TIME_EXPIRED` cuando vence el plazo.
 
 ## Auth
 
@@ -200,6 +202,7 @@ Respuesta `200 OK` (lista; puede estar vacía):
     "priority": "ALTA",
     "dueDate": "2026-12-19",
     "completedAt": null,
+    "closureReason": null,
     "categoryId": 1,
     "categoryName": "Trabajo",
     "categoryColor": "#4F46E5",
@@ -209,7 +212,11 @@ Respuesta `200 OK` (lista; puede estar vacía):
 ]
 ```
 
-`completedAt` es `null` mientras la tarea no esté en `COMPLETADO`. Se asigna con la fecha y hora actuales cuando la tarea pasa a `COMPLETADO` (por `PATCH` de estado o por `PUT`) y vuelve a `null` si se mueve a otro estado. Si la tarea ya estaba completada y se vuelve a guardar sin cambiar el estado, conserva su valor.
+`completedAt` y `closureReason` son `null` mientras la tarea esté abierta. Al pasar manualmente a `COMPLETADO`, se asignan la fecha-hora actual y `USER_COMPLETED`. Si continúa completada en un `PUT`, ambos valores se conservan; al volver a un estado abierto, se limpian.
+
+Una tarea abierta con `dueDate` anterior a la fecha local actual se cierra automáticamente: pasa a `COMPLETADO`, recibe `completedAt` y `closureReason: "TIME_EXPIRED"`. El backend realiza esta transición diariamente a medianoche y también antes de listar u obtener tareas, de modo que tareas vencidas durante una caída se cierran al recuperar el servicio. Una tarea con fecha límite de hoy todavía puede completarse durante ese día.
+
+`closureReason` es de solo respuesta; el cliente no lo envía en `POST`, `PUT` ni `PATCH`. Si se modifica otra propiedad de una tarea ya cerrada por tiempo sin reabrirla, se preserva el motivo original.
 
 ### Obtener tarea
 
@@ -359,11 +366,12 @@ Respuesta `204 No Content`; no devuelve body.
 
 ## Histórico
 
-El histórico no tiene endpoints propios: se arma en el cliente con `GET /api/tasks` y `GET /api/reminders`. El backend nunca borra ni cambia el estado de una tarea o recordatorio por haber vencido, así que todo queda guardado hasta que el usuario lo elimine.
+El historial de cierres se arma en el cliente con `GET /api/tasks`, filtrando `status = COMPLETADO`, mes de `completedAt` y `categoryId`. No hay endpoint separado para el historial.
 
-- **Tareas vencidas:** `dueDate` anterior a hoy y `status` distinto de `COMPLETADO`.
-- **Tareas completadas:** `status = COMPLETADO`, ordenadas por `completedAt` (más reciente primero).
-- **Recordatorios pasados:** `remindAt` anterior al momento actual y `recurrence = NINGUNA`.
+- **Cerradas por el usuario:** `closureReason = USER_COMPLETED`.
+- **Cerradas automáticamente:** `closureReason = TIME_EXPIRED`.
+- Las tareas se ordenan por `completedAt` (más reciente primero).
+- **Recordatorios pasados:** `remindAt` anterior al momento actual y `recurrence = NINGUNA`; permanecen guardados y su estado activo no cambia.
 
 ## Admin / stats
 
@@ -425,6 +433,8 @@ Respuesta `200 OK`:
 ```
 
 `tasksByStatus` contiene `status` y `taskCount`; `activeRemindersByCategory`, `categoryId`, `categoryName`, `color` y `activeReminderCount`; `tasksByPriority`, `priority` y `taskCount`; `activityByUser`, `userId`, `fullName`, `email`, `taskCount` y `reminderCount`. `overdueTasks` es el total de tareas vencidas no completadas. Las categorías propias de distintos usuarios aparecen como filas separadas en `activeRemindersByCategory`, aunque compartan nombre.
+
+Una tarea que ya fue cerrada automáticamente por vencimiento no cuenta en `overdueTasks`; se consulta en el historial por `closureReason: "TIME_EXPIRED"`.
 
 Un token ausente o inválido produce `401 Unauthorized`; un token de `USER` produce `403 Forbidden`.
 

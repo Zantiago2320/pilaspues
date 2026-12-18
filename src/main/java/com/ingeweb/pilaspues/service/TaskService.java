@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -27,7 +28,7 @@ public class TaskService {
         this.categoryRepository = categoryRepository;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public List<TaskResponse> findAll(
             Long userId,
             Long categoryId,
@@ -35,20 +36,22 @@ public class TaskService {
             LocalDate from,
             LocalDate to
     ) {
+        closeExpiredTasksAt(LocalDate.now());
         validateDateRange(from, to);
         return taskRepository.findForUser(userId, categoryId, status, from, to).stream()
                 .map(this::toResponse)
                 .toList();
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public TaskResponse findById(Long userId, Long id) {
+        closeExpiredTasksAt(LocalDate.now());
         return toResponse(findOwnedTask(userId, id));
     }
 
     @Transactional
     public TaskResponse create(Long userId, User user, TaskRequest request) {
-        Category category = findCategory(request.categoryId());
+        Category category = findCategory(request.categoryId(), userId);
         Task task = new Task(
                 request.title().trim(),
                 request.description(),
@@ -58,13 +61,14 @@ public class TaskService {
                 category,
                 user
         );
+        closeIfPastDue(task);
         return toResponse(taskRepository.save(task));
     }
 
     @Transactional
     public TaskResponse update(Long userId, Long id, TaskRequest request) {
         Task task = findOwnedTask(userId, id);
-        Category category = findCategory(request.categoryId());
+        Category category = findCategory(request.categoryId(), userId);
         task.update(
                 request.title().trim(),
                 request.description(),
@@ -73,6 +77,7 @@ public class TaskService {
                 request.dueDate(),
                 category
         );
+        closeIfPastDue(task);
         return toResponse(task);
     }
 
@@ -80,6 +85,7 @@ public class TaskService {
     public TaskResponse updateStatus(Long userId, Long id, TaskStatusRequest request) {
         Task task = findOwnedTask(userId, id);
         task.updateStatus(request.status());
+        closeIfPastDue(task);
         return toResponse(task);
     }
 
@@ -88,14 +94,35 @@ public class TaskService {
         taskRepository.delete(findOwnedTask(userId, id));
     }
 
+    @Transactional
+    public void closeExpiredTasks() {
+        closeExpiredTasksAt(LocalDate.now());
+    }
+
+    private void closeExpiredTasksAt(LocalDate today) {
+        LocalDateTime closedAt = LocalDateTime.now();
+        taskRepository.findAllByStatusNotAndDueDateBefore(TaskStatus.COMPLETADO, today)
+                .forEach(task -> task.closeForExpiration(closedAt));
+    }
+
+    private void closeIfPastDue(Task task) {
+        if (task.getDueDate() != null && task.getDueDate().isBefore(LocalDate.now())) {
+            task.closeForExpiration(LocalDateTime.now());
+        }
+    }
+
     private Task findOwnedTask(Long userId, Long id) {
         return taskRepository.findByIdAndUser_Id(id, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("No se encontró la tarea solicitada"));
     }
 
-    private Category findCategory(Long categoryId) {
-        return categoryRepository.findById(categoryId)
+    private Category findCategory(Long categoryId, Long userId) {
+        Category category = categoryRepository.findById(categoryId)
                 .orElseThrow(() -> new IllegalArgumentException("La categoría indicada no existe"));
+        if (!category.isBuiltIn() && (category.getOwner() == null || !category.getOwner().getId().equals(userId))) {
+            throw new IllegalArgumentException("La categoría indicada no está disponible para este usuario");
+        }
+        return category;
     }
 
     private void validateDateRange(LocalDate from, LocalDate to) {
@@ -113,6 +140,8 @@ public class TaskService {
                 task.getStatus(),
                 task.getPriority(),
                 task.getDueDate(),
+                task.getCompletedAt(),
+                task.getClosureReason(),
                 category.getId(),
                 category.getName(),
                 category.getColor(),

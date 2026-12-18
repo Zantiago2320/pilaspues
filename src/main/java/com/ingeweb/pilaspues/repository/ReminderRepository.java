@@ -41,4 +41,6 @@ public interface ReminderRepository extends JpaRepository<Reminder, Long> {
     );
 
     Optional<Reminder> findByIdAndUser_Id(Long id, Long userId);
+
+    boolean existsByCategory_Id(Long categoryId);
 }

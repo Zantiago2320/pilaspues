@@ -70,6 +70,7 @@ function seedTasks() {
     priority,
     dueDate: localDate(dueOffset),
     completedAt: status === "COMPLETADO" ? now : null,
+    closureReason: status === "COMPLETADO" ? "USER_COMPLETED" : null,
     categoryId,
     userId: 1,
     createdAt: now,
@@ -156,6 +157,22 @@ function ensureSeeded() {
       counters.category = largestCategoryId;
       writeStorage(STORAGE_KEYS.counters, counters);
     }
+  }
+  const tasks = loadCollection(STORAGE_KEYS.tasks);
+  let migratedTasks = false;
+  for (const task of tasks) {
+    if (task.status === "COMPLETADO" && !task.closureReason) {
+      task.closureReason = "USER_COMPLETED";
+      task.completedAt = task.completedAt ?? task.updatedAt ?? localDateTime();
+      migratedTasks = true;
+    } else if (task.status !== "COMPLETADO" && (task.closureReason || task.completedAt)) {
+      task.closureReason = null;
+      task.completedAt = null;
+      migratedTasks = true;
+    }
+  }
+  if (migratedTasks) {
+    saveCollection(STORAGE_KEYS.tasks, tasks);
   }
 }
 
@@ -248,6 +265,7 @@ function taskResponse(task) {
     priority: task.priority,
     dueDate: task.dueDate,
     completedAt: task.completedAt ?? null,
+    closureReason: task.closureReason ?? null,
     categoryId: task.categoryId,
     categoryName: category.name,
     categoryColor: category.color,
@@ -475,9 +493,36 @@ function adminStats() {
   };
 }
 
+function closeExpiredTasks() {
+  const tasks = loadCollection(STORAGE_KEYS.tasks);
+  const today = localDate();
+  const closedAt = localDateTime();
+  let changed = false;
+  for (const task of tasks) {
+    if (task.status !== "COMPLETADO" && task.dueDate && task.dueDate < today) {
+      closeTaskForExpiration(task, closedAt);
+      changed = true;
+    }
+  }
+  if (changed) {
+    saveCollection(STORAGE_KEYS.tasks, tasks);
+  }
+}
+
+function closeTaskForExpiration(task, closedAt = localDateTime()) {
+  if (task.status === "COMPLETADO") {
+    return;
+  }
+  task.status = "COMPLETADO";
+  task.completedAt = closedAt;
+  task.closureReason = "TIME_EXPIRED";
+  task.updatedAt = closedAt;
+}
+
 async function request(method, rawPath, body, query) {
   await new Promise((resolve) => window.setTimeout(resolve, 200 + Math.floor(Math.random() * 201)));
   ensureSeeded();
+  closeExpiredTasks();
   const path = rawPath.split("?")[0].replace(/\/+$/, "") || "/";
 
   if (method === "POST" && path === "/api/auth/login") {
@@ -601,10 +646,14 @@ async function request(method, rawPath, body, query) {
       id: nextId("task"),
       ...values,
       completedAt: values.status === "COMPLETADO" ? now : null,
+      closureReason: values.status === "COMPLETADO" ? "USER_COMPLETED" : null,
       userId: user.id,
       createdAt: now,
       updatedAt: now
     };
+    if (task.status !== "COMPLETADO" && task.dueDate && task.dueDate < localDate()) {
+      closeTaskForExpiration(task, now);
+    }
     const tasks = loadCollection(STORAGE_KEYS.tasks);
     tasks.push(task);
     saveCollection(STORAGE_KEYS.tasks, tasks);
@@ -621,11 +670,16 @@ async function request(method, rawPath, body, query) {
       if (!body || !TASK_STATUSES.includes(body.status)) {
         errorResponse(400, "El estado de la tarea no es válido", path);
       }
+      const transitionedToComplete = task.status !== "COMPLETADO" && body.status === "COMPLETADO";
       task.status = body.status;
       const now = localDateTime();
-      task.completedAt = body.status === "COMPLETADO"
-        ? (task.completedAt ?? now)
-        : null;
+      if (transitionedToComplete) {
+        task.completedAt = now;
+        task.closureReason = "USER_COMPLETED";
+      } else if (body.status !== "COMPLETADO") {
+        task.completedAt = null;
+        task.closureReason = null;
+      }
       task.updatedAt = now;
       const tasks = loadCollection(STORAGE_KEYS.tasks);
       saveCollection(STORAGE_KEYS.tasks, tasks.map((item) => item.id === task.id ? task : item));
@@ -641,14 +695,21 @@ async function request(method, rawPath, body, query) {
       const task = resolveTask(path, user);
       const values = validateTaskBody(body, path, user);
       const now = localDateTime();
+      const transitionedToComplete = values.status === "COMPLETADO" && task.status !== "COMPLETADO";
       const updated = {
         ...task,
         ...values,
         id: task.id,
         userId: user.id,
-        completedAt: values.status === "COMPLETADO" ? (task.completedAt ?? now) : null,
+        completedAt: values.status === "COMPLETADO" ? (transitionedToComplete ? now : task.completedAt ?? now) : null,
+        closureReason: values.status === "COMPLETADO"
+          ? (transitionedToComplete ? "USER_COMPLETED" : task.closureReason ?? "USER_COMPLETED")
+          : null,
         updatedAt: now
       };
+      if (updated.status !== "COMPLETADO" && updated.dueDate && updated.dueDate < localDate()) {
+        closeTaskForExpiration(updated, now);
+      }
       const tasks = loadCollection(STORAGE_KEYS.tasks);
       saveCollection(STORAGE_KEYS.tasks, tasks.map((item) => item.id === task.id ? updated : item));
       return taskResponse(updated);

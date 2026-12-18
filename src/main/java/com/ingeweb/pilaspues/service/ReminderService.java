@@ -55,7 +55,7 @@ public class ReminderService {
 
     @Transactional
     public ReminderResponse create(Long userId, User user, ReminderRequest request) {
-        Category category = findCategory(request.categoryId());
+        Category category = findCategory(request.categoryId(), userId);
         Task task = findOwnedTaskIfProvided(userId, request.taskId());
         Recurrence recurrence = request.recurrence() == null ? Recurrence.NINGUNA : request.recurrence();
         Reminder reminder = new Reminder(
@@ -73,7 +73,7 @@ public class ReminderService {
     @Transactional
     public ReminderResponse update(Long userId, Long id, ReminderRequest request) {
         Reminder reminder = findOwnedReminder(userId, id);
-        Category category = findCategory(request.categoryId());
+        Category category = findCategory(request.categoryId(), userId);
         Task task = findOwnedTaskIfProvided(userId, request.taskId());
         Recurrence recurrence = request.recurrence() == null ? Recurrence.NINGUNA : request.recurrence();
         reminder.update(
@@ -111,9 +111,13 @@ public class ReminderService {
                 .orElseThrow(() -> new ResourceNotFoundException("No se encontró el recordatorio solicitado"));
     }
 
-    private Category findCategory(Long categoryId) {
-        return categoryRepository.findById(categoryId)
+    private Category findCategory(Long categoryId, Long userId) {
+        Category category = categoryRepository.findById(categoryId)
                 .orElseThrow(() -> new IllegalArgumentException("La categoría indicada no existe"));
+        if (!category.isBuiltIn() && (category.getOwner() == null || !category.getOwner().getId().equals(userId))) {
+            throw new IllegalArgumentException("La categoría indicada no está disponible para este usuario");
+        }
+        return category;
     }
 
     private Task findOwnedTaskIfProvided(Long userId, Long taskId) {

@@ -4,12 +4,16 @@ INSERT INTO roles (id, name)
 VALUES (1, 'USER'), (2, 'ADMIN')
 ON DUPLICATE KEY UPDATE name = VALUES(name);
 
-INSERT INTO categories (id, name, color)
+INSERT INTO categories (id, name, color, built_in, owner_user_id)
 VALUES
-    (1, 'Trabajo', '#4F46E5'),
-    (2, 'Vida General', '#16A34A'),
-    (3, 'Personal / Estudio', '#EA580C')
-ON DUPLICATE KEY UPDATE name = VALUES(name), color = VALUES(color);
+    (1, 'Trabajo', '#4F46E5', TRUE, NULL),
+    (2, 'Vida General', '#16A34A', TRUE, NULL),
+    (3, 'Personal / Estudio', '#EA580C', TRUE, NULL)
+ON DUPLICATE KEY UPDATE
+    name = VALUES(name),
+    color = VALUES(color),
+    built_in = VALUES(built_in),
+    owner_user_id = VALUES(owner_user_id);
 
 INSERT INTO users (id, full_name, email, password_hash, role_id, enabled)
 VALUES
@@ -21,26 +25,28 @@ ON DUPLICATE KEY UPDATE
     role_id = VALUES(role_id),
     enabled = VALUES(enabled);
 
-INSERT INTO tasks (id, title, description, status, priority, due_date, category_id, user_id)
+INSERT INTO tasks (id, title, description, status, priority, due_date, completed_at, closure_reason, category_id, user_id)
 VALUES
-    (1, 'Preparar informe semanal', 'Consolidar avances y pendientes del equipo.', 'PENDIENTE', 'ALTA', DATE_ADD(CURDATE(), INTERVAL 2 DAY), 1, 1),
-    (2, 'Revisar propuesta del cliente', 'Leer la propuesta y anotar observaciones.', 'EN_PROGRESO', 'MEDIA', DATE_ADD(CURDATE(), INTERVAL 1 DAY), 1, 1),
-    (3, 'Organizar archivos del proyecto', 'Ordenar documentos compartidos por versión.', 'COMPLETADO', 'BAJA', CURDATE(), 1, 1),
-    (4, 'Planificar reunión de equipo', 'Definir agenda y confirmar participantes.', 'PENDIENTE', 'MEDIA', DATE_ADD(CURDATE(), INTERVAL 5 DAY), 1, 1),
-    (5, 'Pagar servicio de internet', 'Revisar la factura y realizar el pago mensual.', 'PENDIENTE', 'ALTA', DATE_ADD(CURDATE(), INTERVAL 3 DAY), 2, 1),
-    (6, 'Comprar mercado', 'Preparar la lista de compras para la semana.', 'EN_PROGRESO', 'BAJA', DATE_ADD(CURDATE(), INTERVAL 1 DAY), 2, 1),
-    (7, 'Agendar cita médica', 'Confirmar disponibilidad para control general.', 'COMPLETADO', 'MEDIA', DATE_SUB(CURDATE(), INTERVAL 1 DAY), 2, 1),
-    (8, 'Organizar espacio de trabajo', 'Guardar materiales y despejar el escritorio.', 'PENDIENTE', 'BAJA', DATE_ADD(CURDATE(), INTERVAL 7 DAY), 2, 1),
-    (9, 'Estudiar fundamentos de Spring', 'Repasar inyección de dependencias y controladores.', 'EN_PROGRESO', 'ALTA', DATE_ADD(CURDATE(), INTERVAL 2 DAY), 3, 1),
-    (10, 'Terminar ejercicio de bases de datos', 'Completar consultas y validar relaciones.', 'PENDIENTE', 'MEDIA', DATE_ADD(CURDATE(), INTERVAL 4 DAY), 3, 1),
-    (11, 'Leer capítulo de seguridad web', 'Tomar notas de autenticación y autorización.', 'COMPLETADO', 'BAJA', DATE_SUB(CURDATE(), INTERVAL 2 DAY), 3, 1),
-    (12, 'Preparar presentación del curso', 'Crear diapositivas para la próxima exposición.', 'PENDIENTE', 'ALTA', DATE_ADD(CURDATE(), INTERVAL 6 DAY), 3, 1)
+    (1, 'Preparar informe semanal', 'Consolidar avances y pendientes del equipo.', 'PENDIENTE', 'ALTA', DATE_ADD(CURDATE(), INTERVAL 2 DAY), NULL, NULL, 1, 1),
+    (2, 'Revisar propuesta del cliente', 'Leer la propuesta y anotar observaciones.', 'EN_PROGRESO', 'MEDIA', DATE_ADD(CURDATE(), INTERVAL 1 DAY), NULL, NULL, 1, 1),
+    (3, 'Organizar archivos del proyecto', 'Ordenar documentos compartidos por versión.', 'COMPLETADO', 'BAJA', CURDATE(), NOW(), 'USER_COMPLETED', 1, 1),
+    (4, 'Planificar reunión de equipo', 'Definir agenda y confirmar participantes.', 'PENDIENTE', 'MEDIA', DATE_ADD(CURDATE(), INTERVAL 5 DAY), NULL, NULL, 1, 1),
+    (5, 'Pagar servicio de internet', 'Revisar la factura y realizar el pago mensual.', 'PENDIENTE', 'ALTA', DATE_ADD(CURDATE(), INTERVAL 3 DAY), NULL, NULL, 2, 1),
+    (6, 'Comprar mercado', 'Preparar la lista de compras para la semana.', 'EN_PROGRESO', 'BAJA', DATE_ADD(CURDATE(), INTERVAL 1 DAY), NULL, NULL, 2, 1),
+    (7, 'Agendar cita médica', 'Confirmar disponibilidad para control general.', 'COMPLETADO', 'MEDIA', DATE_SUB(CURDATE(), INTERVAL 1 DAY), NOW(), 'USER_COMPLETED', 2, 1),
+    (8, 'Organizar espacio de trabajo', 'Guardar materiales y despejar el escritorio.', 'PENDIENTE', 'BAJA', DATE_ADD(CURDATE(), INTERVAL 7 DAY), NULL, NULL, 2, 1),
+    (9, 'Estudiar fundamentos de Spring', 'Repasar inyección de dependencias y controladores.', 'EN_PROGRESO', 'ALTA', DATE_ADD(CURDATE(), INTERVAL 2 DAY), NULL, NULL, 3, 1),
+    (10, 'Terminar ejercicio de bases de datos', 'Completar consultas y validar relaciones.', 'PENDIENTE', 'MEDIA', DATE_ADD(CURDATE(), INTERVAL 4 DAY), NULL, NULL, 3, 1),
+    (11, 'Leer capítulo de seguridad web', 'Tomar notas de autenticación y autorización.', 'COMPLETADO', 'BAJA', DATE_SUB(CURDATE(), INTERVAL 2 DAY), NOW(), 'USER_COMPLETED', 3, 1),
+    (12, 'Preparar presentación del curso', 'Crear diapositivas para la próxima exposición.', 'PENDIENTE', 'ALTA', DATE_ADD(CURDATE(), INTERVAL 6 DAY), NULL, NULL, 3, 1)
 ON DUPLICATE KEY UPDATE
     title = VALUES(title),
     description = VALUES(description),
     status = VALUES(status),
     priority = VALUES(priority),
     due_date = VALUES(due_date),
+    completed_at = VALUES(completed_at),
+    closure_reason = VALUES(closure_reason),
     category_id = VALUES(category_id),
     user_id = VALUES(user_id);
 

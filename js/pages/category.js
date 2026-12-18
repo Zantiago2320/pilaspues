@@ -1,7 +1,7 @@
 import { requireAuth } from "../auth.js";
 import { del, get, patch, post, put } from "../api.js";
 import { confirmModal, showCategoryModal, showEntityModal } from "../modal.js";
-import { formatDate, formatDateTime, setupShell, showToast } from "../ui.js";
+import { applyCategoryColor, formatDate, formatDateTime, setupShell, showToast } from "../ui.js";
 
 const session = requireAuth();
 const categorySelect = document.querySelector("[data-category-select]");
@@ -88,6 +88,9 @@ async function selectCategory(value, pushHistory) {
   state.selectedCategoryId = category.id;
   categorySelect.value = String(category.id);
   deleteCategoryButton.disabled = category.builtIn !== false;
+  const categoryIndicator = document.querySelector("[data-category-indicator]");
+  categoryIndicator.textContent = category.name;
+  applyCategoryColor(categoryIndicator, category.color);
   deleteCategoryButton.setAttribute(
     "aria-label",
     category.builtIn === false ? `Eliminar categoría ${category.name}` : "Las categorías base no se pueden eliminar"
@@ -220,6 +223,7 @@ function createTaskCard(task) {
   card.className = "task-card";
   card.draggable = true;
   card.dataset.taskId = String(task.id);
+  applyCategoryColor(card, task.categoryColor);
 
   const title = document.createElement("h4");
   title.textContent = task.title;
@@ -237,6 +241,13 @@ function createTaskCard(task) {
     createBadge(task.priority, priorityClasses[task.priority] ?? "badge"),
     createBadge(task.categoryName, "badge-category")
   );
+  applyCategoryColor(badges.lastElementChild, task.categoryColor);
+  if (task.status === "COMPLETADO") {
+    badges.append(createBadge(
+      task.closureReason === "TIME_EXPIRED" ? "Cerrada por vencimiento" : "Finalizada por ti",
+      task.closureReason === "TIME_EXPIRED" ? "badge history-closure-expired" : "badge history-closure-user"
+    ));
+  }
   card.append(badges);
 
   const dueDate = document.createElement("p");
@@ -296,8 +307,10 @@ function renderReminders() {
     title.textContent = reminder.title;
     const meta = document.createElement("div");
     meta.className = "reminder-meta";
+    const category = createBadge(reminder.categoryName, "badge-category");
+    applyCategoryColor(category, reminder.categoryColor);
     meta.append(
-      createBadge(reminder.categoryName, "badge-category"),
+      category,
       createBadge(recurrenceNames[reminder.recurrence] ?? reminder.recurrence, "badge"),
       createBadge(reminder.active ? "Activo" : "Pausado", reminder.active ? "badge" : "reminder-paused-badge")
     );

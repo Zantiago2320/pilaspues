@@ -53,6 +53,10 @@
   font-size: 0.8rem;
 }
 
+.calendar-category-preview {
+  min-height: 2rem;
+}
+
 .calendar-legend > span {
   display: inline-flex;
   align-items: center;

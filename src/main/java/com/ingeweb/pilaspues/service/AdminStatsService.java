@@ -14,19 +14,23 @@ public class AdminStatsService {
     private final TaskRepository taskRepository;
     private final ReminderRepository reminderRepository;
     private final UserRepository userRepository;
+    private final TaskService taskService;
 
     public AdminStatsService(
             TaskRepository taskRepository,
             ReminderRepository reminderRepository,
-            UserRepository userRepository
+            UserRepository userRepository,
+            TaskService taskService
     ) {
         this.taskRepository = taskRepository;
         this.reminderRepository = reminderRepository;
         this.userRepository = userRepository;
+        this.taskService = taskService;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public AdminStatsResponse getStats() {
+        taskService.closeExpiredTasks();
         return new AdminStatsResponse(
                 taskRepository.countTasksByStatus(),
                 reminderRepository.countActiveRemindersByCategory(),

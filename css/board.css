@@ -54,6 +54,7 @@
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-small);
   background: var(--surface-700);
+  border-left: 3px solid var(--category-color, var(--border-subtle));
   cursor: grab;
 }
 
@@ -199,20 +200,20 @@
 }
 
 .badge-priority-baja {
-  border-color: rgba(var(--purple-200-rgb), 0.27);
-  background: rgba(var(--purple-200-rgb), 0.08);
-  color: var(--purple-200);
+  border-color: rgba(var(--success-rgb), 0.55);
+  background: rgba(var(--success-rgb), 0.16);
+  color: var(--success);
 }
 
 .badge-priority-media {
-  border-color: rgba(var(--warning-rgb), 0.35);
-  background: rgba(var(--warning-rgb), 0.1);
+  border-color: rgba(var(--warning-rgb), 0.58);
+  background: rgba(var(--warning-rgb), 0.16);
   color: var(--warning);
 }
 
 .badge-priority-alta {
-  border-color: rgba(var(--danger-rgb), 0.35);
-  background: rgba(var(--danger-rgb), 0.1);
+  border-color: rgba(var(--danger-rgb), 0.58);
+  background: rgba(var(--danger-rgb), 0.16);
   color: var(--danger);
 }
 

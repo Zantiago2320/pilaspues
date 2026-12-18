@@ -57,4 +57,8 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
     );
 
     Optional<Task> findByIdAndUser_Id(Long id, Long userId);
+
+    boolean existsByCategory_Id(Long categoryId);
+
+    List<Task> findAllByStatusNotAndDueDateBefore(TaskStatus status, LocalDate dueDate);
 }
